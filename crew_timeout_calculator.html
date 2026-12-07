@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Crew Duty &amp; Timeout Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Free & Open-Source Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Dynamic Airline Theme Variables (Updated via JS per selected airline) */
+    :root {
+      --brand-header-bg: #003366;
+      --brand-header-text: #FFFFFF;
+      --brand-primary: #003366;
+      --brand-accent: #C01933;
+      --brand-accent-soft: rgba(192, 25, 51, 0.10);
+      --brand-accent-border: rgba(192, 25, 51, 0.35);
+      --brand-pill-active-bg: #C01933;
+      --brand-pill-active-text: #FFFFFF;
+      --brand-badge-text: #38BDF8;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .brand-header {
+      background-color: var(--brand-header-bg);
+      color: var(--brand-header-text);
+    }
+
+    .brand-step-badge {
+      background-color: var(--brand-primary);
+      color: #FFFFFF;
+    }
+
+    .brand-accent-text {
+      color: var(--brand-accent);
+    }
+
+    .brand-soft-card {
+      background-color: var(--brand-accent-soft);
+      border-color: var(--brand-accent-border);
+    }
+
+    /* Smooth accordion transition for calculation math drawer */
+    .math-drawer {
+      transition: max-height 0.25s ease, opacity 0.2s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-slate-900 selection:text-white">
+
+  <!-- Main Mobile-First App Container -->
+  <div class="w-full max-w-md mx-auto flex-1 flex flex-col bg-[#F1F5F9] sm:my-6 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-300/80 overflow-hidden">
+
+    <!-- Airline Branded Top Header + Segmented Airline Selector -->
+    <header class="brand-header px-4 pt-4 pb-4 shadow-md transition-colors duration-300">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="airlineCodeBadge" class="text-[10px] font-mono font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-white/10 text-sky-300 border border-white/15">
+              DORITO OPS
+            </span>
+            <span class="text-[10px] font-mono text-slate-300 uppercase tracking-wider">24H DUTY CLOCK</span>
+          </div>
+          <h1 class="text-lg font-extrabold tracking-tight text-white mt-1">
+            Crew Timeout Calculator
+          </h1>
+        </div>
+
+        <!-- Live / Custom 24H Reference Clock -->
+        <div class="text-right bg-black/25 border border-white/15 rounded-2xl px-2.5 py-1.5">
+          <div class="flex items-center justify-end gap-1.5">
+            <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
+            <button type="button" id="syncLiveBtn" onclick="syncNowToLiveClock()" title="Sync to current device 24h time" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition">
+              LIVE
+            </button>
+          </div>
+          <input
+            type="text"
+            id="nowTimeInput"
+            inputmode="numeric"
+            placeholder="00:00"
+            aria-label="Current 24-hour local time"
+            class="w-16 bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
+          />
+        </div>
+      </div>
+
+      <!-- Segmented Airline Toggle Bar (Prototype 1 Pill Style, Extensible for Future Airlines) -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-300">Airline Contract &amp; Livery</span>
+          <span id="airlineThemeLabel" class="text-[10px] font-mono text-slate-300">Dorito Standard</span>
+        </div>
+        <div id="airlineSegmentedBar" class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10">
+          <!-- Populated dynamically from AIRLINES config -->
+        </div>
+      </div>
+    </header>
+
+    <!-- Guided Sequential Steps -->
+    <main class="flex-1 p-4 space-y-3.5">
+
+      <!-- =================================================================== -->
+      <!-- STEP 1: TRIP TYPE                                                   -->
+      <!-- =================================================================== -->
+      <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="brand-step-badge w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0">1</span>
+            <label for="tripTypeSelect" class="text-sm font-bold text-slate-900">Trip Type</label>
+          </div>
+          <span id="activeRuleBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+            15:01 or SKD+2:01
+          </span>
+        </div>
+
+        <div class="relative">
+          <select
+            id="tripTypeSelect"
+            onchange="handleTripTypeChange()"
+            class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-2.5 pr-8 py-2 text-[11px] sm:text-xs font-semibold text-slate-900 outline-none focus:border-slate-900 focus:bg-white transition truncate leading-tight"
+          >
+            <!-- Populated dynamically from active airline config -->
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-slate-500">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Conditional Manual SKD Duty Input (Shown whenever rule uses SKD) -->
+        <div id="skdInputContainer" class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3">
+          <div>
+            <label for="skdDutyInput" class="block text-xs font-bold text-slate-800">Scheduled Duty Day (SKD)</label>
+            <span id="skdHelperText" class="text-[11px] text-slate-500">Enter scheduled duty in HH:MM if greater than 15:00</span>
+          </div>
+          <input
+            type="text"
+            id="skdDutyInput"
+            value=""
+            inputmode="numeric"
+            placeholder="00:00"
+            class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-right font-mono text-sm font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
+          />
+        </div>
+
+        <!-- Optional Contractual Note (e.g., Exception Markets footnote) -->
+        <p id="tripTypeFootnote" class="hidden text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5 leading-relaxed"></p>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 2: CHECK-IN TIME & ORIGIN TIME ZONE                            -->
+      <!-- =================================================================== -->
+      <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="brand-step-badge w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+            <h2 class="text-sm font-bold text-slate-900">Check-In &amp; Origin Time Zone</h2>
+          </div>
+          <span class="text-[10px] font-mono font-semibold text-slate-400 uppercase">Duty Start</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="checkinInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Check-In (24H)</label>
+            <input
+              type="text"
+              id="checkinInput"
+              value=""
+              inputmode="numeric"
+              placeholder="00:00"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label for="originTzSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Origin TZ</label>
+            <div class="relative">
+              <select
+                id="originTzSelect"
+                onchange="recalculate()"
+                class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+              >
+                <!-- Populated via JS -->
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-slate-500">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 3: LAST LEG BLOCK TIME & RELEASE TYPE                          -->
+      <!-- =================================================================== -->
+      <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="brand-step-badge w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+            <h2 id="step3Heading" class="text-sm font-bold text-slate-900">Last Leg Block &amp; Release</h2>
+          </div>
+          <span class="text-[10px] font-mono font-semibold text-slate-400 uppercase">Deductions</span>
+        </div>
+
+        <!-- Last Leg Block Duration -->
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+          <div>
+            <label for="lastBlockInput" class="block text-xs font-bold text-slate-800">Last Leg Block Time</label>
+            <span class="text-[11px] text-slate-500">Scheduled or updated block (H:MM)</span>
+          </div>
+          <input
+            type="text"
+            id="lastBlockInput"
+            value=""
+            inputmode="numeric"
+            placeholder="00:00"
+            class="w-24 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 tabular-nums"
+          />
+        </div>
+
+        <!-- Release Radio Cards -->
+        <div>
+          <span id="releaseRequirementLabel" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Release Requirement</span>
+          <div id="releaseOptionsGrid" class="grid grid-cols-2 gap-2.5">
+            <!-- Populated dynamically per airline -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 4: CURRENT TIME ZONE                                           -->
+      <!-- =================================================================== -->
+      <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="brand-step-badge w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0">4</span>
+            <label for="currentTzSelect" class="text-sm font-bold text-slate-900">Current Time Zone</label>
+          </div>
+          <span id="tzShiftBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+            Same TZ (0h)
+          </span>
+        </div>
+
+        <p id="currentTzHelper" class="text-[11px] text-slate-500">Select station timezone after release</p>
+
+        <div class="relative">
+          <select
+            id="currentTzSelect"
+            onchange="recalculate()"
+            class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-9 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+          >
+            <!-- Populated via JS -->
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- OUTPUT: BOARDING-PASS DUTY SLIP & EXPANDABLE CALCULATION MATH       -->
+      <!-- =================================================================== -->
+      <section aria-live="polite" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+        <!-- Status Top Strip (Emerald >30m, Amber/Yellow 30m..1m, Crimson Red <=0m) -->
+        <div id="statusBanner" class="bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200">
+          <div class="flex items-center gap-2">
+            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+            <span id="statusHeaderText" class="text-[11px] font-mono font-extrabold uppercase tracking-wider">
+              TIME REMAINING
+            </span>
+          </div>
+          <span id="statusCountdownPill" class="font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums">
+            T-1:24
+          </span>
+        </div>
+
+        <!-- Primary Readout Body -->
+        <div class="p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                OPTION OFF POINT
+              </div>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="timeoutClockOutput" class="text-4xl font-mono font-extrabold text-slate-900 tracking-tight tabular-nums">
+                  20:39
+                </span>
+                <span id="timeoutTzOutput" class="brand-accent-text text-base font-mono font-extrabold">
+                  EST
+                </span>
+              </div>
+            </div>
+
+            <div class="text-right flex flex-col items-end gap-1.5">
+              <span id="dayRolloverBadge" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+                Same Duty Day
+              </span>
+              <span id="appliedLimitSummary" class="text-[11px] font-mono text-slate-500">
+                Limit: 15:31
+              </span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative my-3.5 flex items-center">
+            <div class="w-4 h-4 rounded-full bg-[#F1F5F9] border-r border-slate-200 -ml-6"></div>
+            <div class="flex-1 border-t-2 border-dashed border-slate-200 mx-1"></div>
+            <div class="w-4 h-4 rounded-full bg-[#F1F5F9] border-l border-slate-200 -mr-6"></div>
+          </div>
+
+          <!-- Collapsible "Show Calculation Math" Toggle -->
+          <button
+            type="button"
+            id="toggleMathBtn"
+            onclick="toggleMathDrawer()"
+            aria-expanded="false"
+            class="w-full flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-950 py-1 transition"
+          >
+            <span class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <span id="toggleMathLabel">Show Calculation Math</span>
+            </span>
+            <svg id="toggleMathChevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <!-- Expandable Receipt Breakdown -->
+          <div id="mathDrawer" class="hidden mt-2.5 bg-slate-50 border border-slate-200/90 rounded-xl p-3 font-mono text-xs text-slate-700 space-y-1.5">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Check-In (Origin):</span>
+              <span id="mathCheckin" class="font-bold text-slate-900">07:30 EST</span>
+            </div>
+            <div class="flex justify-between">
+              <span id="mathLimitLabel" class="text-slate-500">+ Contractual Limit:</span>
+              <span id="mathLimitVal" class="font-bold text-emerald-700">+15:31</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">- Last Leg Block:</span>
+              <span id="mathBlockVal" class="font-bold text-slate-900">-00:00</span>
+            </div>
+            <div class="flex justify-between">
+              <span id="mathReleaseLabel" class="text-slate-500">- Release (Domestic):</span>
+              <span id="mathReleaseVal" class="font-bold text-slate-900">-00:15</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">+ 1 minute over:</span>
+              <span class="font-bold text-slate-900">+0:01</span>
+            </div>
+            <div class="flex justify-between pt-1 border-t border-slate-200">
+              <span class="text-slate-500">= Option Off Point (Origin TZ):</span>
+              <span id="mathOriginTimeout" class="font-bold text-slate-900">22:16 EST</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">± Time Zone Shift:</span>
+              <span id="mathTzShift" class="font-bold text-slate-900">0h (EST → EST)</span>
+            </div>
+            <div class="flex justify-between pt-1.5 border-t border-slate-300 text-slate-950 font-extrabold">
+              <span>= Option off point:</span>
+              <span id="mathFinalTimeout">22:16 EST</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Subtle Footer -->
+    <footer class="px-4 py-3 text-center text-[11px] text-slate-400 border-t border-slate-200/80 bg-white/60 leading-relaxed">
+      <div class="font-bold tracking-wider text-slate-500">FOR EDUCATIONAL PURPOSES ONLY</div>
+      <div>Verify all legality figures and calculations against company work rules</div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MODULAR MULTI-AIRLINE CONFIGURATION
+    //    Add new airlines here in the future with custom themes, trip types,
+    //    verbiage, and release standards.
+    // =========================================================================
+    const AIRLINES = {
+      dorito: {
+        id: 'dorito',
+        name: 'Dorito',
+        opsBadge: 'DORITO OPS',
+        themeLabel: 'Dorito Livery',
+        releaseTerm: 'Release',
+        colors: {
+          headerBg: '#003366',       // Deep Airline Blue
+          headerText: '#FFFFFF',
+          primary: '#003366',
+          accent: '#C01933',         // Dorito Red Accent
+          accentSoft: 'rgba(192, 25, 51, 0.08)',
+          accentBorder: 'rgba(192, 25, 51, 0.35)',
+          pillActiveBg: '#C01933',
+          pillActiveText: '#FFFFFF'
+        },
+        releaseOptions: [
+          { id: 'domestic', label: '0:15 — Domestic / Standard', shortName: 'Domestic', sublabel: 'Standard post-block', mins: 15 },
+          { id: 'passport', label: '0:30 — Passport Required', shortName: 'Passport Req', sublabel: 'Intl or customs', mins: 30 }
+        ],
+        // Ordered with Single Day Rotation at top (default)
+        tripTypes: [
+          {
+            id: 'single_day',
+            label: 'DOM/INTL Single Day Rotation',
+            shortBadge: 'Max 15:00 or SKD+2:00',
+            needsSkd: true,
+            skdOnly: false,
+            skdThresholdLabel: '15:00',
+            footnote: '',
+            calcMaxMins: (skdMins) => Math.max(15 * 60, skdMins + 2 * 60)
+          },
+          {
+            id: 'multi_day',
+            label: 'DOM/INTL Multi-Day Rotation',
+            shortBadge: 'Max 15:00',
+            needsSkd: false,
+            skdOnly: false,
+            skdThresholdLabel: '15:00',
+            footnote: '',
+            calcMaxMins: () => 15 * 60
+          },
+          {
+            id: 'exception_single',
+            label: 'INTL Single Day Rotation > 14h (Exception Markets)*',
+            shortBadge: 'Max SKD+2:00',
+            needsSkd: true,
+            skdOnly: true,
+            skdThresholdLabel: '16:00',
+            footnote: '*Exception Markets: Rotations identified pre-month in the bid packet that can be flown within one duty period due to market frequency or security issues (e.g., JFK-GEO-JFK).',
+            calcMaxMins: (skdMins) => skdMins + 2 * 60
+          },
+          {
+            id: 'transoceanic',
+            label: 'Transoceanic',
+            shortBadge: 'Max 16:00 or SKD+3:00',
+            needsSkd: true,
+            skdOnly: false,
+            skdThresholdLabel: '16:00',
+            footnote: '',
+            calcMaxMins: (skdMins) => Math.max(16 * 60, skdMins + 3 * 60)
+          },
+          {
+            id: 'transoceanic_ulr',
+            label: 'Transoceanic > 12 Block Hours / Ultra Long Range',
+            shortBadge: 'Max SKD+3:00',
+            needsSkd: true,
+            skdOnly: true,
+            skdThresholdLabel: '12:00',
+            footnote: '',
+            calcMaxMins: (skdMins) => skdMins + 3 * 60
+          }
+        ]
+      }
+      // Example future airline slot:
+      // widget: { id: 'widget', name: 'Widget Air', ... }
+    };
+
+    const US_TIMEZONES = [
+      { code: 'EST', name: 'Eastern (EST)', offset: -5 },
+      { code: 'CST', name: 'Central (CST)', offset: -6 },
+      { code: 'MST', name: 'Mountain (MST)', offset: -7 },
+      { code: 'PST', name: 'Pacific (PST)', offset: -8 },
+      { code: 'AKST', name: 'Alaska (AKST)', offset: -9 },
+      { code: 'HST', name: 'Hawaii (HST)', offset: -10 }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const appState = {
+      activeAirlineId: 'dorito',
+      selectedTripTypeId: 'single_day',
+      selectedReleaseMins: 15,
+      selectedReleaseShortName: 'Domestic',
+      isLiveClockSynced: true,
+      isMathOpen: false
+    };
+
+    // =========================================================================
+    // 3. 24-HOUR TIME & RIGHT-TO-LEFT DURATION UTILITIES (STRICT NO AM/PM)
+    // =========================================================================
+    function getDevice24hTime() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    /**
+     * Parses a 24-hour clock string (e.g., "07:30", "730", "23:45") into minutes from midnight (0-1439).
+     */
+    function parseClock24Minutes(rawStr, fallbackMins = 0) {
+      if (!rawStr || !String(rawStr).trim()) return fallbackMins;
+      const digitsOnly = String(rawStr).replace(/\D/g, '');
+      if (!digitsOnly) return fallbackMins;
+
+      const padded = digitsOnly.slice(-4).padStart(4, '0');
+      let hh = parseInt(padded.slice(0, 2), 10);
+      let mm = parseInt(padded.slice(2, 4), 10);
+
+      if (isNaN(hh) || isNaN(mm)) return fallbackMins;
+      hh = Math.min(Math.max(hh, 0), 23);
+      mm = Math.min(Math.max(mm, 0), 59);
+      return hh * 60 + mm;
+    }
+
+    /**
+     * Parses a duration string right-to-left (e.g., "130" or "01:30" -> 90 mins, "45" -> 45 mins).
+     */
+    function parseDurationRightToLeft(rawStr) {
+      if (!rawStr || !String(rawStr).trim()) return 0;
+      const digitsOnly = String(rawStr).replace(/\D/g, '');
+      if (!digitsOnly) return 0;
+
+      const padded = digitsOnly.slice(-4).padStart(4, '0');
+      const hh = parseInt(padded.slice(0, 2), 10) || 0;
+      const mm = Math.min(parseInt(padded.slice(2, 4), 10) || 0, 59);
+      return hh * 60 + mm;
+    }
+
+    /**
+     * Formats a raw string of digits into live right-to-left HH:MM format as the user types:
+     * "5" -> "00:05", "51" -> "00:51", "514" -> "05:14", "1514" -> "15:14".
+     * Returns empty string when no non-zero digits exist so placeholder "00:00" stays visible if cleared.
+     */
+    function formatLiveHHMM(rawStr, { keepZeroes = false } = {}) {
+      const digitsOnly = String(rawStr || '').replace(/\D/g, '');
+      if (!digitsOnly) return '';
+
+      // Strip leading padding zeros so typing 5 -> 51 -> 514 shifts smoothly right-to-left
+      const significant = digitsOnly.replace(/^0+/, '');
+      if (!significant) {
+        return keepZeroes ? '00:00' : '';
+      }
+
+      const lastFour = significant.slice(-4).padStart(4, '0');
+      const hh = lastFour.slice(0, 2);
+      const mm = lastFour.slice(2, 4);
+      return `${hh}:${mm}`;
+    }
+
+    /**
+     * Unified handler for live right-to-left HH:MM entry:
+     * Intercepts digit keystrokes directly (so maxlength or cursor position never blocks entry)
+     * and handles paste/mobile input events cleanly.
+     */
+    function bindLiveHHMMInput(inputEl, { onEdit = null, onBlurFormat = null } = {}) {
+      inputEl.addEventListener('keydown', (e) => {
+        // Intercept digit entry (0-9) for smooth right-to-left shifting
+        if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const selStart = inputEl.selectionStart ?? inputEl.value.length;
+          const selEnd = inputEl.selectionEnd ?? inputEl.value.length;
+
+          if (selEnd > selStart) {
+            // Replace selected digits
+            const before = inputEl.value.slice(0, selStart).replace(/\D/g, '');
+            const after = inputEl.value.slice(selEnd).replace(/\D/g, '');
+            const combined = (before + e.key + after).replace(/^0+/, '');
+            inputEl.value = combined ? formatLiveHHMM(combined, { keepZeroes: true }) : '00:00';
+          } else {
+            // Shift right-to-left as user types digits
+            const existingDigits = inputEl.value.replace(/\D/g, '').replace(/^0+/, '');
+            const nextDigits = (existingDigits + e.key).slice(-4);
+            inputEl.value = formatLiveHHMM(nextDigits, { keepZeroes: true });
+          }
+
+          const len = inputEl.value.length;
+          inputEl.setSelectionRange(len, len);
+          if (onEdit) onEdit();
+          recalculate();
+          return;
+        }
+
+        // Backspace deletes the digit immediately to the left of the cursor
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          const selStart = inputEl.selectionStart ?? inputEl.value.length;
+          const selEnd = inputEl.selectionEnd ?? inputEl.value.length;
+
+          if (selStart === 0 && selEnd === inputEl.value.length && inputEl.value.length > 0) {
+            inputEl.value = '';
+          } else if (selEnd > selStart) {
+            // Delete selected range of digits
+            const before = inputEl.value.slice(0, selStart).replace(/\D/g, '');
+            const after = inputEl.value.slice(selEnd).replace(/\D/g, '');
+            const combined = (before + after).replace(/^0+/, '');
+            inputEl.value = combined ? formatLiveHHMM(combined) : '';
+            const nextPos = inputEl.value.length;
+            inputEl.setSelectionRange(nextPos, nextPos);
+          } else if (selStart > 0) {
+            // Count how many digits exist strictly before the cursor
+            const digitsBeforeCursor = inputEl.value.slice(0, selStart).replace(/\D/g, '').length;
+            const allDigits = inputEl.value.replace(/\D/g, '').padStart(4, '0');
+
+            if (digitsBeforeCursor > 0) {
+              // Remove the digit just before the cursor
+              const updatedDigits =
+                allDigits.slice(0, digitsBeforeCursor - 1) + allDigits.slice(digitsBeforeCursor);
+              const significant = updatedDigits.replace(/^0+/, '');
+              inputEl.value = significant ? formatLiveHHMM(significant) : '';
+
+              // Restore cursor right after the remaining preceding digits if not at the end
+              if (inputEl.value && selStart < 5) {
+                const targetDigitIdx = Math.max(0, digitsBeforeCursor - 1);
+                let newCursor = 0;
+                let seenDigits = 0;
+                while (newCursor < inputEl.value.length && seenDigits < targetDigitIdx) {
+                  if (/\d/.test(inputEl.value[newCursor])) seenDigits++;
+                  newCursor++;
+                }
+                inputEl.setSelectionRange(newCursor, newCursor);
+              } else {
+                const len = inputEl.value.length;
+                inputEl.setSelectionRange(len, len);
+              }
+            }
+          }
+
+          if (onEdit) onEdit();
+          recalculate();
+        }
+      });
+
+      // Fallback for mobile virtual keyboards / paste events
+      inputEl.addEventListener('input', () => {
+        const digitsOnly = inputEl.value.replace(/\D/g, '');
+        inputEl.value = digitsOnly ? formatLiveHHMM(digitsOnly, { keepZeroes: true }) : '';
+        const len = inputEl.value.length;
+        try {
+          inputEl.setSelectionRange(len, len);
+        } catch (_) {}
+        if (onEdit) onEdit();
+        recalculate();
+      });
+
+      inputEl.addEventListener('blur', () => {
+        if (onBlurFormat) onBlurFormat(inputEl);
+        recalculate();
+      });
+    }
+
+    /**
+     * Attaches live right-to-left HH:MM formatting as you type + zero-padded HH:MM on blur
+     * for 24-hour clock inputs (Check-In & Current Time).
+     */
+    function attach24hClockBehavior(inputEl, { defaultFormatted = '00:00', allowEmpty = false, onManualEdit = null } = {}) {
+      bindLiveHHMMInput(inputEl, {
+        onEdit: onManualEdit,
+        onBlurFormat: (el) => {
+          if (allowEmpty && !el.value.trim()) {
+            el.value = '';
+            return;
+          }
+          const mins = parseClock24Minutes(el.value, parseClock24Minutes(defaultFormatted, 0));
+          const h = Math.floor(mins / 60);
+          const m = mins % 60;
+          el.value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+      });
+    }
+
+    /**
+     * Attaches live right-to-left HH:MM formatting as you type + zero-padded HH:MM on blur
+     * for duration inputs (Scheduled Duty Day SKD & Last Leg Block Time).
+     */
+    function attachDurationRTLBehavior(inputEl) {
+      bindLiveHHMMInput(inputEl, {
+        onBlurFormat: (el) => {
+          if (!el.value.trim()) {
+            el.value = '';
+            return;
+          }
+          const mins = parseDurationRightToLeft(el.value);
+          el.value = formatDurationHHMM(mins);
+        }
+      });
+    }
+
+    function formatClock24(totalMins) {
+      const dayOffset = Math.floor(totalMins / 1440);
+      const modMins = ((totalMins % 1440) + 1440) % 1440;
+      const h = Math.floor(modMins / 60);
+      const m = modMins % 60;
+      return {
+        clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
+        dayOffset
+      };
+    }
+
+    function formatDurationHMM(mins) {
+      const abs = Math.abs(Math.round(mins));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return `${h}:${String(m).padStart(2, '0')}`;
+    }
+
+    function formatDurationHHMM(mins) {
+      const abs = Math.abs(Math.round(mins));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function getTzByOffset(offset) {
+      return US_TIMEZONES.find(tz => tz.offset === Number(offset)) || US_TIMEZONES[0];
+    }
+
+    // =========================================================================
+    // 4. AIRLINE THEME & UI POPULATION
+    // =========================================================================
+    function renderAirlineSelector() {
+      const bar = document.getElementById('airlineSegmentedBar');
+      bar.innerHTML = '';
+
+      const airlineKeys = Object.keys(AIRLINES);
+      // Adjust grid columns dynamically when more airlines are added
+      bar.className = airlineKeys.length === 1
+        ? 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10'
+        : `grid grid-cols-${Math.min(airlineKeys.length, 4)} gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10`;
+
+      airlineKeys.forEach(key => {
+        const airline = AIRLINES[key];
+        const isActive = appState.activeAirlineId === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = airline.name;
+        btn.style.backgroundColor = isActive ? airline.colors.pillActiveBg : 'transparent';
+        btn.style.color = isActive ? airline.colors.pillActiveText : '#CBD5E1';
+        btn.className = isActive
+          ? 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition'
+          : 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
+        btn.onclick = () => selectAirline(key);
+        bar.appendChild(btn);
+      });
+
+      // Subtle slot indicator showing future multi-airline extensibility
+      if (airlineKeys.length === 1) {
+        const futureSlot = document.createElement('div');
+        futureSlot.className = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
+        futureSlot.textContent = '+ More Airlines Soon';
+        bar.appendChild(futureSlot);
+      }
+    }
+
+    function selectAirline(airlineId) {
+      const airline = AIRLINES[airlineId];
+      if (!airline) return;
+
+      appState.activeAirlineId = airlineId;
+
+      // Apply CSS Custom Properties for Airline Color Scheme
+      const root = document.documentElement;
+      root.style.setProperty('--brand-header-bg', airline.colors.headerBg);
+      root.style.setProperty('--brand-header-text', airline.colors.headerText);
+      root.style.setProperty('--brand-primary', airline.colors.primary);
+      root.style.setProperty('--brand-accent', airline.colors.accent);
+      root.style.setProperty('--brand-accent-soft', airline.colors.accentSoft);
+      root.style.setProperty('--brand-accent-border', airline.colors.accentBorder);
+      root.style.setProperty('--brand-pill-active-bg', airline.colors.pillActiveBg);
+      root.style.setProperty('--brand-pill-active-text', airline.colors.pillActiveText);
+
+      document.getElementById('airlineCodeBadge').textContent = airline.opsBadge;
+      document.getElementById('airlineThemeLabel').textContent = airline.themeLabel;
+
+      // Apply airline-configurable release terminology across labels
+      const releaseTerm = airline.releaseTerm || 'Release';
+      const releaseTermLower = releaseTerm.toLowerCase();
+      document.getElementById('step3Heading').textContent = `Last Leg Block & ${releaseTerm}`;
+      document.getElementById('releaseRequirementLabel').textContent = `${releaseTerm} Requirement`;
+      document.getElementById('currentTzHelper').textContent = `Select station timezone after ${releaseTermLower}`;
+
+      renderAirlineSelector();
+      populateTripTypes(airline);
+      populateReleaseOptions(airline);
+      recalculate();
+    }
+
+    function populateTripTypes(airline) {
+      const select = document.getElementById('tripTypeSelect');
+      select.innerHTML = '';
+
+      airline.tripTypes.forEach((trip, idx) => {
+        const opt = document.createElement('option');
+        opt.value = trip.id;
+        opt.textContent = trip.label;
+        if (idx === 0) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      appState.selectedTripTypeId = airline.tripTypes[0].id;
+      handleTripTypeChange();
+    }
+
+    function handleTripTypeChange() {
+      const airline = AIRLINES[appState.activeAirlineId];
+      const select = document.getElementById('tripTypeSelect');
+      appState.selectedTripTypeId = select.value;
+
+      const trip = airline.tripTypes.find(t => t.id === appState.selectedTripTypeId) || airline.tripTypes[0];
+      document.getElementById('activeRuleBadge').textContent = trip.shortBadge;
+      document.getElementById('skdHelperText').textContent = trip.skdOnly
+        ? 'Enter scheduled duty in HH:MM'
+        : `Enter scheduled duty in HH:MM if greater than ${trip.skdThresholdLabel}`;
+
+      const skdContainer = document.getElementById('skdInputContainer');
+      if (trip.needsSkd) {
+        skdContainer.classList.remove('hidden');
+      } else {
+        skdContainer.classList.add('hidden');
+      }
+
+      const footnoteEl = document.getElementById('tripTypeFootnote');
+      if (trip.footnote) {
+        footnoteEl.textContent = trip.footnote;
+        footnoteEl.classList.remove('hidden');
+      } else {
+        footnoteEl.classList.add('hidden');
+      }
+
+      recalculate();
+    }
+
+    function populateReleaseOptions(airline) {
+      const grid = document.getElementById('releaseOptionsGrid');
+      grid.innerHTML = '';
+
+      // Default to first release option (0:15 — Domestic / Standard)
+      if (!airline.releaseOptions.some(d => d.mins === appState.selectedReleaseMins)) {
+        appState.selectedReleaseMins = airline.releaseOptions[0].mins;
+        appState.selectedReleaseShortName = airline.releaseOptions[0].shortName;
+      }
+
+      airline.releaseOptions.forEach(opt => {
+        const isSelected = appState.selectedReleaseMins === opt.mins;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isSelected
+          ? 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs'
+          : 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition';
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-extrabold leading-snug ${isSelected ? 'text-slate-950' : 'text-slate-700'}">${opt.label}</span>
+            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border ${isSelected ? 'border-slate-900 bg-slate-900' : 'border-slate-400'}">
+              ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+            </span>
+          </div>
+          <div class="text-[11px] ${isSelected ? 'text-slate-700 font-medium' : 'text-slate-500'} mt-0.5">${opt.sublabel}</div>
+        `;
+
+        btn.onclick = () => {
+          appState.selectedReleaseMins = opt.mins;
+          appState.selectedReleaseShortName = opt.shortName;
+          populateReleaseOptions(airline);
+          recalculate();
+        };
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function populateTimeZoneSelects() {
+      const originSelect = document.getElementById('originTzSelect');
+      const currentSelect = document.getElementById('currentTzSelect');
+      originSelect.innerHTML = '';
+      currentSelect.innerHTML = '';
+
+      US_TIMEZONES.forEach(tz => {
+        const opt1 = document.createElement('option');
+        opt1.value = tz.offset;
+        opt1.textContent = `${tz.code} (UTC${tz.offset})`;
+        originSelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = tz.offset;
+        opt2.textContent = `${tz.name} — UTC${tz.offset}`;
+        currentSelect.appendChild(opt2);
+      });
+    }
+
+    // =========================================================================
+    // 5. CORE TIMEOUT & COUNTDOWN CALCULATION ENGINE
+    // =========================================================================
+    function recalculate() {
+      const airline = AIRLINES[appState.activeAirlineId];
+      const releaseTerm = airline.releaseTerm || 'Release';
+      const trip = airline.tripTypes.find(t => t.id === appState.selectedTripTypeId) || airline.tripTypes[0];
+
+      const checkinMins = parseClock24Minutes(document.getElementById('checkinInput').value, 0);
+      const skdMins = parseDurationRightToLeft(document.getElementById('skdDutyInput').value);
+      const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
+      const releaseMins = appState.selectedReleaseMins;
+
+      const originOffset = Number(document.getElementById('originTzSelect').value);
+      const currentOffset = Number(document.getElementById('currentTzSelect').value);
+      const originTzObj = getTzByOffset(originOffset);
+      const currentTzObj = getTzByOffset(currentOffset);
+
+      // 1. Maximum legal duty limit in minutes + 1 minute over
+      const maxExtensionMins = trip.calcMaxMins(skdMins);
+      const totalDutyLimitMins = maxExtensionMins + 1;
+
+      // 2. Option Off Point in Origin Time Zone:
+      //    Check-in + Max Extension + 1 minute over - Last Leg Block - Release
+      const originTimeoutTotalMins = checkinMins + totalDutyLimitMins - blockMins - releaseMins;
+      const originTimeoutFormatted = formatClock24(originTimeoutTotalMins);
+
+      // 3. Convert to Current Time Zone
+      const tzShiftHours = currentOffset - originOffset;
+      const tzShiftMins = tzShiftHours * 60;
+      const finalTimeoutTotalMins = originTimeoutTotalMins + tzShiftMins;
+      const finalTimeoutFormatted = formatClock24(finalTimeoutTotalMins);
+
+      // 4. Compare against Current Time (24h) in Current Time Zone
+      const nowClockMins = parseClock24Minutes(
+        document.getElementById('nowTimeInput').value,
+        parseClock24Minutes(getDevice24hTime(), 720)
+      );
+      const checkinInCurrentTzMins = checkinMins + tzShiftMins;
+
+      let alignedNowMins = nowClockMins;
+      // Handle duty days crossing midnight when comparing against current 24h clock
+      if (alignedNowMins < checkinInCurrentTzMins - 180) {
+        alignedNowMins += 1440;
+      }
+
+      const remainingMins = finalTimeoutTotalMins - alignedNowMins;
+
+      // Update Primary Boarding Pass Outputs
+      document.getElementById('timeoutClockOutput').textContent = finalTimeoutFormatted.clock;
+      document.getElementById('timeoutTzOutput').textContent = currentTzObj.code;
+      document.getElementById('appliedLimitSummary').textContent = `Max: ${formatDurationHMM(maxExtensionMins)}`;
+
+      // Day rollover badge
+      const rolloverBadge = document.getElementById('dayRolloverBadge');
+      if (finalTimeoutFormatted.dayOffset > 0) {
+        rolloverBadge.textContent = `+${finalTimeoutFormatted.dayOffset}d Next Day`;
+        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300';
+      } else if (finalTimeoutFormatted.dayOffset < 0) {
+        rolloverBadge.textContent = `${finalTimeoutFormatted.dayOffset}d Prev Day`;
+        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200';
+      } else {
+        rolloverBadge.textContent = 'Same Duty Day';
+        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200';
+      }
+
+      // Time Zone Shift Badge in Step 4
+      const tzBadge = document.getElementById('tzShiftBadge');
+      if (tzShiftHours === 0) {
+        tzBadge.textContent = 'Same TZ (0h)';
+      } else {
+        const sign = tzShiftHours > 0 ? `+${tzShiftHours}h` : `${tzShiftHours}h`;
+        const dir = tzShiftHours > 0 ? 'ahead' : 'behind';
+        tzBadge.textContent = `${sign} ${dir}`;
+      }
+
+      // Three-Tier Status Banner:
+      // - Green  (diff > 30):        TIME REMAINING / T-H:MM
+      // - Yellow (1 <= diff <= 30): CLOSING IN     / T-00:XX
+      // - Red    (diff <= 0):       OVER MAX       / H:MM OVER MAX
+      const statusBanner = document.getElementById('statusBanner');
+      const statusDot = document.getElementById('statusDot');
+      const statusHeaderText = document.getElementById('statusHeaderText');
+      const statusCountdownPill = document.getElementById('statusCountdownPill');
+
+      if (remainingMins <= 0) {
+        const overMins = Math.abs(remainingMins);
+        statusBanner.style.backgroundColor = '';
+        statusBanner.style.borderColor = '';
+        statusBanner.style.color = '';
+        statusBanner.className = 'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200';
+        statusDot.style.backgroundColor = '';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-pulse';
+        statusHeaderText.textContent = 'OVER MAX // DUTY EXCEEDED';
+        statusCountdownPill.style.backgroundColor = '';
+        statusCountdownPill.style.color = '';
+        statusCountdownPill.className = 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums';
+        statusCountdownPill.textContent = `${formatDurationHMM(overMins)} OVER MAX`;
+      } else if (remainingMins <= 30) {
+        statusBanner.style.backgroundColor = '#FFFBEB';
+        statusBanner.style.borderColor = '#F59E0B';
+        statusBanner.style.color = '#92400E';
+        statusBanner.className = 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200';
+        statusDot.style.backgroundColor = '#D97706';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full animate-pulse';
+        statusHeaderText.textContent = 'CAUTION // TIME REMAINING';
+        statusCountdownPill.style.backgroundColor = '#F59E0B';
+        statusCountdownPill.style.color = '#FFFFFF';
+        statusCountdownPill.className = 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs';
+        statusCountdownPill.textContent = `T-00:${String(remainingMins).padStart(2, '0')}`;
+      } else {
+        statusBanner.style.backgroundColor = '';
+        statusBanner.style.borderColor = '';
+        statusBanner.style.color = '';
+        statusBanner.className = 'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200';
+        statusDot.style.backgroundColor = '';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-pulse';
+        statusHeaderText.textContent = 'TIME REMAINING';
+        statusCountdownPill.style.backgroundColor = '';
+        statusCountdownPill.style.color = '';
+        statusCountdownPill.className = 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums';
+        statusCountdownPill.textContent = `T-${formatDurationHMM(remainingMins)}`;
+      }
+
+      // Update Calculation Math Drawer
+      document.getElementById('mathCheckin').textContent = `${formatDurationHHMM(checkinMins)} ${originTzObj.code}`;
+      document.getElementById('mathLimitLabel').textContent = `+ Limit (${trip.shortBadge}):`;
+      document.getElementById('mathLimitVal').textContent = `+${formatDurationHMM(maxExtensionMins)}`;
+      document.getElementById('mathBlockVal').textContent = `-${formatDurationHHMM(blockMins)}`;
+      document.getElementById('mathReleaseLabel').textContent = `- ${releaseTerm} (${appState.selectedReleaseShortName}):`;
+      document.getElementById('mathReleaseVal').textContent = `-${formatDurationHHMM(releaseMins)}`;
+      document.getElementById('mathOriginTimeout').textContent = `${originTimeoutFormatted.clock} ${originTzObj.code}`;
+
+      const shiftStr = tzShiftHours === 0 ? '0h' : (tzShiftHours > 0 ? `+${tzShiftHours}h` : `${tzShiftHours}h`);
+      document.getElementById('mathTzShift').textContent = `${shiftStr} (${originTzObj.code} → ${currentTzObj.code})`;
+      document.getElementById('mathFinalTimeout').textContent = `${finalTimeoutFormatted.clock} ${currentTzObj.code}`;
+    }
+
+    // =========================================================================
+    // 6. UI HELPERS (LIVE CLOCK SYNC & MATH DRAWER TOGGLE)
+    // =========================================================================
+    function syncNowToLiveClock() {
+      appState.isLiveClockSynced = true;
+      const nowInput = document.getElementById('nowTimeInput');
+      nowInput.value = getDevice24hTime();
+      const btn = document.getElementById('syncLiveBtn');
+      btn.className = 'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition';
+      recalculate();
+    }
+
+    function toggleMathDrawer() {
+      appState.isMathOpen = !appState.isMathOpen;
+      const drawer = document.getElementById('mathDrawer');
+      const label = document.getElementById('toggleMathLabel');
+      const chevron = document.getElementById('toggleMathChevron');
+      const btn = document.getElementById('toggleMathBtn');
+
+      if (appState.isMathOpen) {
+        drawer.classList.remove('hidden');
+        label.textContent = 'Hide Calculation Math';
+        chevron.style.transform = 'rotate(180deg)';
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        drawer.classList.add('hidden');
+        label.textContent = 'Show Calculation Math';
+        chevron.style.transform = 'rotate(0deg)';
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      populateTimeZoneSelects();
+      // Attach strict 24-hour clock formatting to Check-In (with 00:00 placeholder & HH:MM normalization)
+      attach24hClockBehavior(document.getElementById('checkinInput'), {
+        defaultFormatted: '00:00',
+        allowEmpty: true
+      });
+
+      // Attach right-to-left duration parsing/formatting (130 -> 1:30) with greyed-out 00:00 placeholder
+      attachDurationRTLBehavior(document.getElementById('skdDutyInput'));
+      attachDurationRTLBehavior(document.getElementById('lastBlockInput'));
+
+      attach24hClockBehavior(document.getElementById('nowTimeInput'), {
+        defaultFormatted: getDevice24hTime(),
+        onManualEdit: () => {
+          appState.isLiveClockSynced = false;
+          document.getElementById('syncLiveBtn').className =
+            'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition';
+        }
+      });
+
+      // Set initial live 24h clock and keep synced every 15 seconds unless manually overridden
+      syncNowToLiveClock();
+      setInterval(() => {
+        if (appState.isLiveClockSynced && document.activeElement !== document.getElementById('nowTimeInput')) {
+          document.getElementById('nowTimeInput').value = getDevice24hTime();
+          recalculate();
+        }
+      }, 15000);
+
+      // Initialize default airline ("Dorito")
+      selectAirline('dorito');
+    });
+  </script>
+</body>
+</html>
