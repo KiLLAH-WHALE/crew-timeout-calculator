@@ -95,7 +95,7 @@
         <div class="text-right bg-black/25 border border-white/15 rounded-2xl px-2.5 py-1.5">
           <div class="flex items-center justify-end gap-1.5">
             <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
-            <button type="button" id="syncLiveBtn" title="Sync to current device 24h time" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition">
+            <button type="button" id="syncLiveBtn" title="Live clock synced. Auto-updates every 15s. Click to manually resync." class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition">
               LIVE
             </button>
           </div>
@@ -158,6 +158,7 @@
           <div>
             <label for="skdDutyInput" class="block text-xs font-bold text-slate-800">Scheduled Duty Day (SKD)</label>
             <span id="skdHelperText" class="text-[11px] text-slate-500">Enter scheduled duty in HH:MM if greater than 15:00</span>
+            <span id="skdCapWarning" class="hidden text-[11px] text-amber-600 font-medium"></span>
           </div>
           <input
             type="text"
@@ -234,6 +235,7 @@
           <div>
             <label for="lastBlockInput" class="block text-xs font-bold text-slate-800">Last Leg Block Time</label>
             <span class="text-[11px] text-slate-500">Scheduled or updated block (H:MM)</span>
+            <span id="blockCapWarning" class="hidden text-[11px] text-amber-600 font-medium"></span>
           </div>
           <input
             type="text"
@@ -438,7 +440,15 @@
             skdOnly: false,
             skdThresholdLabel: '15:00',
             footnote: '',
-            calcMaxMins: (skdMins) => Math.max(15 * 60, skdMins + 2 * 60)
+            // FAR 117 max duty ~17h depending on start time; cap SKD at 16h for safety
+            maxSkdMinutes: 16 * 60,
+            maxDutyMinutes: 17 * 60,
+            addsOneMinuteOver: true,
+            calcMaxMins: (skdMins, trip) => {
+              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
+              const raw = Math.max(15 * 60, cappedSkd + 2 * 60);
+              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+            }
           },
           {
             id: 'multi_day',
@@ -448,7 +458,12 @@
             skdOnly: false,
             skdThresholdLabel: '15:00',
             footnote: '',
-            calcMaxMins: () => 15 * 60
+            maxDutyMinutes: 15 * 60,
+            addsOneMinuteOver: true,
+            calcMaxMins: (skdMins, trip) => {
+              const raw = 15 * 60;
+              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+            }
           },
           {
             id: 'exception_single',
@@ -458,7 +473,15 @@
             skdOnly: true,
             skdThresholdLabel: '16:00',
             footnote: '*Exception Markets: Rotations identified pre-month in the bid packet that can be flown within one duty period due to market frequency or security issues (e.g., JFK-GEO-JFK).',
-            calcMaxMins: (skdMins) => skdMins + 2 * 60
+            // Exception markets: SKD-based but still subject to FAR 117 max
+            maxSkdMinutes: 16 * 60,
+            maxDutyMinutes: 18 * 60,
+            addsOneMinuteOver: true,
+            calcMaxMins: (skdMins, trip) => {
+              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
+              const raw = cappedSkd + 2 * 60;
+              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+            }
           },
           {
             id: 'transoceanic',
@@ -468,7 +491,14 @@
             skdOnly: false,
             skdThresholdLabel: '16:00',
             footnote: '',
-            calcMaxMins: (skdMins) => Math.max(16 * 60, skdMins + 3 * 60)
+            maxSkdMinutes: 18 * 60,
+            maxDutyMinutes: 19 * 60,
+            addsOneMinuteOver: true,
+            calcMaxMins: (skdMins, trip) => {
+              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
+              const raw = Math.max(16 * 60, cappedSkd + 3 * 60);
+              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+            }
           },
           {
             id: 'transoceanic_ulr',
@@ -478,7 +508,14 @@
             skdOnly: true,
             skdThresholdLabel: '12:00',
             footnote: '',
-            calcMaxMins: (skdMins) => skdMins + 3 * 60
+            maxSkdMinutes: 18 * 60,
+            maxDutyMinutes: 19 * 60,
+            addsOneMinuteOver: true,
+            calcMaxMins: (skdMins, trip) => {
+              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
+              const raw = cappedSkd + 3 * 60;
+              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+            }
           }
         ]
       }
@@ -1028,11 +1065,22 @@
       }
 
       function tzShiftBadgeView(tzShiftMinutes) {
-        const hours = tzShiftMinutes / 60;
-        if (hours === 0) return { text: 'Same TZ (0h)' };
-        const sign = hours > 0 ? `+${hours}h` : `${hours}h`;
-        const direction = hours > 0 ? 'ahead' : 'behind';
-        return { text: `${sign} ${direction}` };
+        const absMins = Math.abs(tzShiftMinutes);
+        const hours = Math.floor(absMins / 60);
+        const mins = absMins % 60;
+        const sign = tzShiftMinutes > 0 ? '+' : '-';
+        const direction = tzShiftMinutes > 0 ? 'ahead' : 'behind';
+
+        if (absMins === 0) return { text: 'Same TZ (0h)' };
+
+        // Show whole hours if exact, otherwise show hours and minutes
+        if (mins === 0) {
+          return { text: `${sign}${hours}h ${direction}` };
+        } else if (hours === 0) {
+          return { text: `${sign}${mins}m ${direction}` };
+        } else {
+          return { text: `${sign}${hours}h ${mins}m ${direction}` };
+        }
       }
 
       function statusView(remainingMins) {
@@ -1369,12 +1417,13 @@
         originOffsetMinutes,
         currentOffsetMinutes,
         nowMinutes,
-        maxDutyMinutes
+        maxDutyMinutes,
+        addsOneMinuteOver = true  // Default true for backward compatibility
       } = input;
 
-      // 1. Maximum legal duty limit in minutes + 1 minute over
+      // 1. Maximum legal duty limit in minutes (+1 minute over if enabled)
       const maxExtensionMins = maxDutyMinutes(skdMinutes);
-      const totalDutyLimitMins = maxExtensionMins + 1;
+      const totalDutyLimitMins = maxExtensionMins + (addsOneMinuteOver ? 1 : 0);
 
       // 2. Option Off Point in Origin Time Zone:
       //    Check-in + Max Extension + 1 minute over - Last Leg Block - Release
@@ -1388,10 +1437,21 @@
 
       // 4. Compare against Current Time (24h) in Current Time Zone
       const checkinInCurrentTzMins = checkInMinutes + tzShiftMinutes;
+      // finalTimeoutTotalMins already declared in step 3
+
+      // Determine calendar day of check-in and timeout in current TZ
+      // Using floor division (works for negative values too)
+      const checkinDay = Math.floor(checkinInCurrentTzMins / 1440);
+      const timeoutDay = Math.floor(finalTimeoutTotalMins / 1440);
+
+      // Normalize check-in to clock face (0-1439)
+      const checkinClock = ((checkinInCurrentTzMins % 1440) + 1440) % 1440;
 
       let alignedNowMins = nowMinutes;
-      // Handle duty days crossing midnight when comparing against current 24h clock
-      if (alignedNowMins < checkinInCurrentTzMins - 180) {
+      // If timeout is on a later calendar day than check-in, and the current
+      // clock time is before check-in clock time, then "now" falls on the
+      // timeout day (or later) — add 24h to align with the duty day.
+      if (timeoutDay > checkinDay && nowMinutes < checkinClock) {
         alignedNowMins += 1440;
       }
 
@@ -1457,6 +1517,47 @@
       const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
       const releaseMins = state.selectedReleaseMins;
 
+      // SKD cap warning: show if entered SKD exceeds trip type max
+      const skdCapWarning = document.getElementById('skdCapWarning');
+      if (trip.needsSkd && trip.maxSkdMinutes && skdMins > trip.maxSkdMinutes) {
+        const capH = Math.floor(trip.maxSkdMinutes / 60);
+        const capM = trip.maxSkdMinutes % 60;
+        skdCapWarning.textContent = `⚠ SKD capped at ${capH}:${String(capM).padStart(2, '0')} for calculation`;
+        skdCapWarning.classList.remove('hidden');
+      } else {
+        skdCapWarning.classList.add('hidden');
+      }
+
+      // Block time validation
+      const blockCapWarning = document.getElementById('blockCapWarning');
+      const maxBlockMins = 18 * 60; // Reasonable max block time (18h)
+      const maxDutyLimit = trip.maxDutyMinutes || (trip.addsOneMinuteOver !== false ? 17 * 60 + 1 : 17 * 60);
+      // Compute the effective max duty minutes for this trip type (using capped SKD if applicable)
+      let effectiveMaxDutyMins;
+      if (trip.needsSkd && trip.maxSkdMinutes && skdMins > trip.maxSkdMinutes) {
+        effectiveMaxDutyMins = trip.calcMaxMins(trip.maxSkdMinutes, trip);
+      } else {
+        effectiveMaxDutyMins = trip.calcMaxMins(skdMins, trip);
+      }
+      if (trip.addsOneMinuteOver !== false) {
+        effectiveMaxDutyMins += 1;
+      }
+
+      if (blockMins > maxBlockMins) {
+        const capH = Math.floor(maxBlockMins / 60);
+        const capM = maxBlockMins % 60;
+        blockCapWarning.textContent = `⚠ Block time exceeds ${capH}:${String(capM).padStart(2, '0')} max`;
+        blockCapWarning.classList.remove('hidden');
+      } else if (blockMins + releaseMins > effectiveMaxDutyMins) {
+        // Block + release exceeds total duty limit
+        const limitH = Math.floor(effectiveMaxDutyMins / 60);
+        const limitM = effectiveMaxDutyMins % 60;
+        blockCapWarning.textContent = `⚠ Block + release exceeds max duty (${limitH}:${String(limitM).padStart(2, '0')})`;
+        blockCapWarning.classList.remove('hidden');
+      } else {
+        blockCapWarning.classList.add('hidden');
+      }
+
       // Get time zone values from selects (can be IANA identifiers or legacy numeric offsets)
       const originTzValue = document.getElementById('originTzSelect').value;
       const currentTzValue = document.getElementById('currentTzSelect').value;
@@ -1509,7 +1610,8 @@
         originOffsetMinutes: originOffsetHours,
         currentOffsetMinutes: currentOffsetHours,
         nowMinutes: nowClockMins,
-        maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins)
+        maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins, trip),
+        addsOneMinuteOver: trip.addsOneMinuteOver ?? true
       });
 
       // Override the time zone info with DST-aware codes
@@ -1536,7 +1638,9 @@
       const nowInput = document.getElementById('nowTimeInput');
       nowInput.value = getDevice24hTime();
       const btn = document.getElementById('syncLiveBtn');
+      btn.textContent = 'LIVE';
       btn.className = 'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition';
+      btn.title = 'Live clock synced. Auto-updates every 15s. Click to manually resync.';
       recalculate();
     }
 
@@ -1579,8 +1683,10 @@
         defaultFormatted: getDevice24hTime(),
         onManualEdit: () => {
           appState.isLiveClockSynced = false;
-          document.getElementById('syncLiveBtn').className =
-            'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition';
+          const btn = document.getElementById('syncLiveBtn');
+          btn.textContent = 'MANUAL';
+          btn.className = 'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 transition';
+          btn.title = 'Auto-sync disabled. Click to re-enable live clock.';
         }
       });
 

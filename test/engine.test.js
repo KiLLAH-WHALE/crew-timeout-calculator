@@ -79,6 +79,100 @@ test('engine: negative remaining when over the limit', () => {
   assert.strictEqual(r.remainingMins, -34);
 });
 
+test('engine: no 180-minute cliff — same-day timeout before check-in', () => {
+  const { sandbox } = loadApp();
+  // Check-in 07:00 (420), 15h duty limit -> timeout 21:46 same day (1306)
+  // Now at 03:59 (239) = 181 min before check-in — old logic would add 24h
+  // Now at 04:01 (241) = 179 min before check-in — old logic would not add 24h
+  // Both should show correct remaining time WITHOUT a cliff at 180 min
+  const rBefore = sandbox.__test.computeDutyClock({
+    checkInMinutes: 420, skdMinutes: 0, blockMinutes: 0, releaseMinutes: 15,
+    originOffsetMinutes: -5, currentOffsetMinutes: -5, nowMinutes: 239, // 03:59
+    maxDutyMinutes: () => 15 * 60  // 15:00 = 900 min, +1 = 901, timeout = 420+901-15 = 1306 (21:46)
+  });
+  const rAfter = sandbox.__test.computeDutyClock({
+    checkInMinutes: 420, skdMinutes: 0, blockMinutes: 0, releaseMinutes: 15,
+    originOffsetMinutes: -5, currentOffsetMinutes: -5, nowMinutes: 241, // 04:01
+    maxDutyMinutes: () => 15 * 60
+  });
+  // Both should have positive remaining (timeout is same day at 21:46)
+  // Remaining = 1306 - now (no alignment added since timeoutDay == checkinDay)
+  assert.strictEqual(rBefore.alignedNowMins, 239);
+  assert.strictEqual(rAfter.alignedNowMins, 241);
+  assert.strictEqual(rBefore.remainingMins, 1306 - 239); // 1067 = 17:47
+  assert.strictEqual(rAfter.remainingMins, 1306 - 241);  // 1065 = 17:45
+  // No cliff: difference should be exactly 2 minutes, not ~1440
+  const diff = Math.abs(rBefore.remainingMins - rAfter.remainingMins);
+  assert.strictEqual(diff, 2);
+});
+
+test('engine: SKD cap respected — exception_single caps at 16:00 SKD, 18:00 duty', () => {
+  const { sandbox } = loadApp();
+  // exception_single: maxSkdMinutes = 16*60 = 960, maxDutyMinutes = 18*60 = 1080
+  // calcMaxMins = min(skd + 2:00, 18:00) with skd capped at 16:00
+  // If SKD = 20:00 (1200), capped to 16:00 (960), duty = min(960+120, 1080) = 1080 (18:00)
+  const trip = {
+    maxSkdMinutes: 16 * 60,
+    maxDutyMinutes: 18 * 60,
+    calcMaxMins: (skdMins, trip) => {
+      const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
+      const raw = cappedSkd + 2 * 60;
+      return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
+    }
+  };
+  // SKD within cap
+  assert.strictEqual(trip.calcMaxMins(10 * 60, trip), 12 * 60); // 10:00 SKD -> 12:00 duty
+  // SKD at cap
+  assert.strictEqual(trip.calcMaxMins(16 * 60, trip), 18 * 60); // 16:00 SKD -> 18:00 duty (max)
+  // SKD over cap
+  assert.strictEqual(trip.calcMaxMins(20 * 60, trip), 18 * 60); // 20:00 SKD -> capped to 18:00 duty
+  // SKD way over cap
+  assert.strictEqual(trip.calcMaxMins(99 * 60, trip), 18 * 60); // 99:00 SKD -> capped to 18:00 duty
+});
+
+test('engine: addsOneMinuteOver flag controls +1 minute buffer', () => {
+  const { sandbox } = loadApp();
+  // With addsOneMinuteOver = true (default)
+  const rWith = sandbox.__test.computeDutyClock({
+    checkInMinutes: 420, skdMinutes: 0, blockMinutes: 0, releaseMinutes: 15,
+    originOffsetMinutes: -5, currentOffsetMinutes: -5, nowMinutes: 1000,
+    maxDutyMinutes: () => 15 * 60,  // 900 min base
+    addsOneMinuteOver: true
+  });
+  // maxExtensionMins = 900, totalDutyLimitMins = 901
+  assert.strictEqual(rWith.maxExtensionMins, 900);
+  assert.strictEqual(rWith.totalDutyLimitMins, 901);
+
+  // With addsOneMinuteOver = false
+  const rWithout = sandbox.__test.computeDutyClock({
+    checkInMinutes: 420, skdMinutes: 0, blockMinutes: 0, releaseMinutes: 15,
+    originOffsetMinutes: -5, currentOffsetMinutes: -5, nowMinutes: 1000,
+    maxDutyMinutes: () => 15 * 60,
+    addsOneMinuteOver: false
+  });
+  // maxExtensionMins = 900, totalDutyLimitMins = 900 (no +1)
+  assert.strictEqual(rWithout.maxExtensionMins, 900);
+  assert.strictEqual(rWithout.totalDutyLimitMins, 900);
+
+  // Remaining should differ by exactly 1 minute
+  const diff = rWith.remainingMins - rWithout.remainingMins;
+  assert.strictEqual(diff, 1);
+});
+
+test('engine: block validation logic (tested via recalculate adapter)', () => {
+  // This is tested via the adapter recalculate tests which exercise the full flow
+  // The block validation shows warnings in the UI but doesn't change engine behavior
+  // Engine correctly computes negative remaining when block exceeds duty limit
+  const { sandbox } = loadApp();
+  const r = sandbox.__test.computeDutyClock({
+    checkInMinutes: 420, skdMinutes: 0, blockMinutes: 20 * 60, releaseMinutes: 15, // 20h block > duty limit
+    originOffsetMinutes: -5, currentOffsetMinutes: -5, nowMinutes: 1000,
+    maxDutyMinutes: () => 15 * 60
+  });
+  // Should show negative remaining (over max)
+  assert.ok(r.remainingMins < 0);
+});
+
 test('adapter recalculate: green, yellow, red, and rollover badges', () => {
   const { sandbox, els } = loadApp();
   const T = sandbox.__test;

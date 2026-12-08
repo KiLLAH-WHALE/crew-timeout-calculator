@@ -633,7 +633,9 @@ test('receipt view: time zone shift badge', () => {
   assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 0 }), receiptContext).tzShiftBadge.text, 'Same TZ (0h)');
   assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -180 }), receiptContext).tzShiftBadge.text, '-3h behind');
   assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 120 }), receiptContext).tzShiftBadge.text, '+2h ahead');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -30 }), receiptContext).tzShiftBadge.text, '-0.5h behind');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -30 }), receiptContext).tzShiftBadge.text, '-30m behind');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 90 }), receiptContext).tzShiftBadge.text, '+1h 30m ahead');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -45 }), receiptContext).tzShiftBadge.text, '-45m behind');
 });
 
 test('receipt view: pure and deterministic', () => {
