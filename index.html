@@ -486,14 +486,66 @@
       // widget: { id: 'widget', name: 'Widget Air', ... }
     };
 
+    // IANA time zones for accurate DST handling
+    // Each entry has: code (display), name (full), iana (IANA identifier)
     const US_TIMEZONES = [
-      { code: 'EST', name: 'Eastern (EST)', offset: -5 },
-      { code: 'CST', name: 'Central (CST)', offset: -6 },
-      { code: 'MST', name: 'Mountain (MST)', offset: -7 },
-      { code: 'PST', name: 'Pacific (PST)', offset: -8 },
-      { code: 'AKST', name: 'Alaska (AKST)', offset: -9 },
-      { code: 'HST', name: 'Hawaii (HST)', offset: -10 }
+      { code: 'ET', name: 'Eastern Time', iana: 'America/New_York' },
+      { code: 'CT', name: 'Central Time', iana: 'America/Chicago' },
+      { code: 'MT', name: 'Mountain Time', iana: 'America/Denver' },
+      { code: 'PT', name: 'Pacific Time', iana: 'America/Los_Angeles' },
+      { code: 'AKT', name: 'Alaska Time', iana: 'America/Anchorage' },
+      { code: 'HT', name: 'Hawaii Time', iana: 'Pacific/Honolulu' }
     ];
+
+    /**
+     * Get the UTC offset in hours for an IANA time zone at a specific date.
+     * Returns offset in hours (e.g., -5 for EST, -4 for EDT).
+     */
+    function getTzOffsetHours(ianaZone, date = new Date()) {
+      try {
+        // Use Intl to get the offset at the given date
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: ianaZone,
+          hour12: false,
+          hour: 'numeric',
+          minute: 'numeric',
+          timeZoneName: 'shortOffset'
+        });
+        const parts = fmt.formatToParts(date);
+        const offsetPart = parts.find(p => p.type === 'timeZoneName');
+        if (offsetPart) {
+          // Parse "GMT-5" or "GMT+0" format
+          const match = offsetPart.value.match(/GMT([+-]\d+)/);
+          if (match) return parseInt(match[1], 10);
+        }
+        // Fallback: compute from UTC vs local
+        const utc = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+        const local = new Date(date.toLocaleString('en-US', { timeZone: ianaZone }));
+        return (local - utc) / (1000 * 60 * 60);
+      } catch (e) {
+        // Fallback to standard offsets if Intl fails
+        const fallbacks = {
+          'America/New_York': -5,
+          'America/Chicago': -6,
+          'America/Denver': -7,
+          'America/Los_Angeles': -8,
+          'America/Anchorage': -9,
+          'Pacific/Honolulu': -10
+        };
+        return fallbacks[ianaZone] ?? -5;
+      }
+    }
+
+    /**
+     * Get time zone info (code, offset) for a given IANA zone at a reference date.
+     * The reference date should be the duty date (check-in date) for accurate DST.
+     */
+    function getTzInfo(ianaZone, refDate = new Date()) {
+      const offsetHours = getTzOffsetHours(ianaZone, refDate);
+      const tz = US_TIMEZONES.find(z => z.iana === ianaZone);
+      const code = tz?.code ?? ianaZone.split('/').pop();
+      return { code, offsetMinutes: offsetHours * 60, iana: ianaZone };
+    }
 
     // =========================================================================
     // 2. APPLICATION STATE
@@ -773,8 +825,28 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
+    // Legacy offset-to-code mapping for engine compatibility (numeric offsets)
+    const LEGACY_TZ_BY_OFFSET = {
+      '-300': { code: 'EST', offsetMinutes: -300 },  // UTC-5
+      '-360': { code: 'CST', offsetMinutes: -360 },  // UTC-6
+      '-420': { code: 'MST', offsetMinutes: -420 },  // UTC-7
+      '-480': { code: 'PST', offsetMinutes: -480 },  // UTC-8
+      '-540': { code: 'AKST', offsetMinutes: -540 }, // UTC-9
+      '-600': { code: 'HST', offsetMinutes: -600 }   // UTC-10
+    };
+
     function getTzByOffset(offset) {
-      return US_TIMEZONES.find(tz => tz.offset === Number(offset)) || US_TIMEZONES[0];
+      // Legacy: direct numeric offset lookup (used by computeDutyClock)
+      const key = String(Number(offset) * 60);
+      return LEGACY_TZ_BY_OFFSET[key] || LEGACY_TZ_BY_OFFSET['-300'];
+    }
+
+    /**
+     * Get time zone info for a select value (IANA zone) at a reference date.
+     * The select value is the IANA zone identifier.
+     */
+    function getTzInfoFromSelect(ianaZone, refDate = new Date()) {
+      return getTzInfo(ianaZone, refDate);
     }
 
     // =========================================================================
@@ -913,15 +985,25 @@
       }
 
       function timeZoneOptions(timeZones) {
+        // Use current date for DST-aware offset display
+        const refDate = new Date();
         return {
-          origin: timeZones.map(tz => ({
-            value: tz.offset,
-            textContent: `${tz.code} (UTC${tz.offset})`
-          })),
-          current: timeZones.map(tz => ({
-            value: tz.offset,
-            textContent: `${tz.name} — UTC${tz.offset}`
-          }))
+          origin: timeZones.map(tz => {
+            const info = getTzInfo(tz.iana, refDate);
+            const sign = info.offsetMinutes / 60 >= 0 ? '+' : '';
+            return {
+              value: tz.iana, // Store IANA zone as value
+              textContent: `${info.code} (UTC${sign}${info.offsetMinutes / 60})`
+            };
+          }),
+          current: timeZones.map(tz => {
+            const info = getTzInfo(tz.iana, refDate);
+            const sign = info.offsetMinutes / 60 >= 0 ? '+' : '';
+            return {
+              value: tz.iana,
+              textContent: `${tz.name} — UTC${sign}${info.offsetMinutes / 60}`
+            };
+          })
         };
       }
 
@@ -1335,13 +1417,81 @@
       const airline = AIRLINES[state.activeAirlineId];
       const trip = airline.tripTypes.find(t => t.id === state.selectedTripTypeId) || airline.tripTypes[0];
 
-      const checkinMins = parseClock24Minutes(document.getElementById('checkinInput').value, 0);
+      const checkinInput = document.getElementById('checkinInput');
+      const checkinVal = checkinInput.value.trim();
+
+      // P0: Mandatory Check-In validation
+      if (!checkinVal) {
+        // Show error state on check-in input
+        checkinInput.classList.add('border-rose-500', 'bg-rose-50');
+        checkinInput.classList.remove('border-slate-300', 'bg-slate-50');
+        // Don't calculate - show error in status banner
+        const statusBanner = document.getElementById('statusBanner');
+        const statusDot = document.getElementById('statusDot');
+        const statusHeaderText = document.getElementById('statusHeaderText');
+        const statusCountdownPill = document.getElementById('statusCountdownPill');
+
+        statusBanner.className = 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200';
+        statusBanner.style.backgroundColor = '#FEF2F2';
+        statusBanner.style.borderColor = '#EF4444';
+        statusBanner.style.color = '#991B1B';
+
+        statusDot.className = 'w-2.5 h-2.5 rounded-full animate-pulse';
+        statusDot.style.backgroundColor = '#EF4444';
+
+        statusHeaderText.textContent = 'MISSING CHECK-IN';
+        statusCountdownPill.className = 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs';
+        statusCountdownPill.style.backgroundColor = '#EF4444';
+        statusCountdownPill.style.color = '#FFFFFF';
+        statusCountdownPill.textContent = 'Enter Check-In Time';
+
+        return;
+      }
+
+      // Clear error state on valid input
+      checkinInput.classList.remove('border-rose-500', 'bg-rose-50');
+      checkinInput.classList.add('border-slate-300', 'bg-slate-50');
+
+      const checkinMins = parseClock24Minutes(checkinVal, 0);
       const skdMins = parseDurationRightToLeft(document.getElementById('skdDutyInput').value);
       const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
       const releaseMins = state.selectedReleaseMins;
 
-      const originOffset = Number(document.getElementById('originTzSelect').value);
-      const currentOffset = Number(document.getElementById('currentTzSelect').value);
+      // Get time zone values from selects (can be IANA identifiers or legacy numeric offsets)
+      const originTzValue = document.getElementById('originTzSelect').value;
+      const currentTzValue = document.getElementById('currentTzSelect').value;
+
+      // Use current date as reference for DST calculation
+      // In a real scenario, this would be the duty date (check-in date)
+      const refDate = new Date();
+
+      // Compute offsets - handle both IANA identifiers and legacy numeric offsets
+      // computeDutyClock expects offsets in HOURS (legacy interface)
+      let originOffsetHours, currentOffsetHours;
+      let originCode, currentCode;
+
+      // Check if value is a legacy numeric offset (e.g., "-5", "-8")
+      const isLegacyOffset = (val) => /^-?\d+$/.test(val);
+
+      if (isLegacyOffset(originTzValue)) {
+        // Legacy: direct numeric offset in hours
+        originOffsetHours = Number(originTzValue);
+        originCode = getTzByOffset(originOffsetHours).code;
+      } else {
+        // New: IANA identifier with DST-aware offset
+        const info = getTzInfoFromSelect(originTzValue, refDate);
+        originOffsetHours = info.offsetMinutes / 60;
+        originCode = info.code;
+      }
+
+      if (isLegacyOffset(currentTzValue)) {
+        currentOffsetHours = Number(currentTzValue);
+        currentCode = getTzByOffset(currentOffsetHours).code;
+      } else {
+        const info = getTzInfoFromSelect(currentTzValue, refDate);
+        currentOffsetHours = info.offsetMinutes / 60;
+        currentCode = info.code;
+      }
 
       const nowClockMins = parseClock24Minutes(
         document.getElementById('nowTimeInput').value,
@@ -1350,16 +1500,21 @@
 
       // The Duty Calculation Engine's Interface takes parsed inputs;
       // the DOM is the adapter that supplies them.
+      // Note: computeDutyClock expects offsets in HOURS (legacy parameter names are misleading)
       const result = computeDutyClock({
         checkInMinutes: checkinMins,
         skdMinutes: skdMins,
         blockMinutes: blockMins,
         releaseMinutes: releaseMins,
-        originOffsetMinutes: originOffset,
-        currentOffsetMinutes: currentOffset,
+        originOffsetMinutes: originOffsetHours,
+        currentOffsetMinutes: currentOffsetHours,
         nowMinutes: nowClockMins,
         maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins)
       });
+
+      // Override the time zone info with DST-aware codes
+      result.originTz = { code: originCode };
+      result.currentTz = { code: currentCode };
 
       const view = UI.receiptView(result, {
         checkinMinutes: checkinMins,

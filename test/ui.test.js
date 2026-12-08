@@ -288,6 +288,18 @@ test('trip type: exception market shows the SKD input and the contractual footno
 test('release options: first option selected by default; click reselects and recalculates', () => {
   const { sandbox, els, state } = loadApp();
   sandbox.selectAirline('dorito');
+  // Populate time zones so recalculate works with IANA values
+  sandbox.populateTimeZoneSelects();
+  // Set valid IANA time zone values and check-in time
+  els.originTzSelect.value = 'America/New_York';
+  els.currentTzSelect.value = 'America/Los_Angeles';
+  // Create input elements (normally created by DOMContentLoaded)
+  sandbox.document.getElementById('checkinInput');
+  sandbox.document.getElementById('nowTimeInput');
+  sandbox.document.getElementById('skdDutyInput');
+  sandbox.document.getElementById('lastBlockInput');
+  els.checkinInput.value = '07:30';
+  els.nowTimeInput.value = '16:40';
 
   const grid = els.releaseOptionsGrid;
   assert.strictEqual(grid.children.length, 2);
@@ -334,11 +346,15 @@ test('time zone selects: populate origin and current options from US_TIMEZONES',
   const zones = timeZones();
   assert.strictEqual(els.originTzSelect.children.length, zones.length);
   assert.strictEqual(els.currentTzSelect.children.length, zones.length);
-  assert.strictEqual(els.originTzSelect.children[0].value, zones[0].offset);
-  assert.strictEqual(els.originTzSelect.children[0].textContent, 'EST (UTC-5)');
-  assert.strictEqual(els.originTzSelect.children[5].textContent, 'HST (UTC-10)');
-  assert.strictEqual(els.currentTzSelect.children[0].textContent, 'Eastern (EST) — UTC-5');
-  assert.strictEqual(els.currentTzSelect.children[5].textContent, 'Hawaii (HST) — UTC-10');
+  // Values are now IANA identifiers
+  assert.strictEqual(els.originTzSelect.children[0].value, zones[0].iana);
+  assert.strictEqual(els.originTzSelect.children[5].value, zones[5].iana);
+  // Text content shows DST-aware codes (ET, CT, MT, PT, AKT, HT)
+  // In December (standard time), these match the old codes
+  assert.match(els.originTzSelect.children[0].textContent, /ET \(UTC[+-]?\d+\)/);
+  assert.match(els.originTzSelect.children[5].textContent, /HT \(UTC[+-]?\d+\)/);
+  assert.match(els.currentTzSelect.children[0].textContent, /Eastern Time — UTC[+-]?\d+/);
+  assert.match(els.currentTzSelect.children[5].textContent, /Hawaii Time — UTC[+-]?\d+/);
 });
 
 test('airline reselection resets trip type and release to the first options', () => {
@@ -370,7 +386,7 @@ test('airline reselection resets trip type and release to the first options', ()
 });
 
 test('DOMContentLoaded: initializes controls and wires change/click handlers', () => {
-  const { els, fireDomReady } = loadApp();
+  const { els, fireDomReady, sandbox } = loadApp();
   fireDomReady();
 
   assert.strictEqual(els.airlineSegmentedBar.children[0].textContent, 'Dorito');
@@ -383,6 +399,16 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
   assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
   assert.strictEqual(els.originTzSelect.children.length, 6);
   assert.strictEqual(els.currentTzSelect.children.length, 6);
+
+  // Set up valid time zones and check-in for recalculate
+  els.originTzSelect.value = 'America/New_York';
+  els.currentTzSelect.value = 'America/Los_Angeles';
+  sandbox.document.getElementById('checkinInput');
+  sandbox.document.getElementById('nowTimeInput');
+  sandbox.document.getElementById('skdDutyInput');
+  sandbox.document.getElementById('lastBlockInput');
+  els.checkinInput.value = '07:30';
+  els.nowTimeInput.value = '16:40';
 
   // Trip type change through the wired change listener
   els.tripTypeSelect.value = 'multi_day';
@@ -476,9 +502,11 @@ test('UI view models: airline bar, trip type, release, and time zone projections
 
   const zones = UI.timeZoneOptions(timeZones());
   assert.strictEqual(zones.origin.length, 6);
-  assert.strictEqual(zones.origin[0].value, -5);
-  assert.strictEqual(zones.origin[0].textContent, 'EST (UTC-5)');
-  assert.strictEqual(zones.current[5].textContent, 'Hawaii (HST) — UTC-10');
+  // Values are now IANA identifiers
+  assert.strictEqual(zones.origin[0].value, 'America/New_York');
+  // Text content shows DST-aware codes
+  assert.match(zones.origin[0].textContent, /ET \(UTC[+-]?\d+\)/);
+  assert.match(zones.current[5].textContent, /Hawaii Time — UTC[+-]?\d+/);
 });
 function receiptResult(overrides = {}) {
   return {
