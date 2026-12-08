@@ -570,100 +570,148 @@
       return `${hh}:${mm}`;
     }
 
+    // =========================================================================
+    // 3b. LIVE ENTRY POLICY (pure reducer + blur normalizer)
+    // =========================================================================
+    const Entry = (() => {
+      function reduceDigit(state, key) {
+        const { value, selectionStart: start, selectionEnd: end } = state;
+        const hasSelection = end > start;
+
+        if (hasSelection) {
+          const before = value.slice(0, start).replace(/\D/g, '');
+          const after = value.slice(end).replace(/\D/g, '');
+          const combined = (before + key + after).replace(/^0+/, '');
+          const nextValue = combined ? formatLiveHHMM(combined, { keepZeroes: true }) : '00:00';
+          return { value: nextValue, selectionStart: nextValue.length, selectionEnd: nextValue.length };
+        }
+
+        const existingDigits = value.replace(/\D/g, '').replace(/^0+/, '');
+        const nextDigits = (existingDigits + key).slice(-4);
+        const nextValue = formatLiveHHMM(nextDigits, { keepZeroes: true });
+        return { value: nextValue, selectionStart: nextValue.length, selectionEnd: nextValue.length };
+      }
+
+      function reduceBackspace(state) {
+        const { value, selectionStart: start, selectionEnd: end } = state;
+
+        if (start === 0 && end === value.length && value.length > 0) {
+          return { value: '', selectionStart: 0, selectionEnd: 0 };
+        }
+
+        if (end > start) {
+          const before = value.slice(0, start).replace(/\D/g, '');
+          const after = value.slice(end).replace(/\D/g, '');
+          const combined = (before + after).replace(/^0+/, '');
+          const nextValue = combined ? formatLiveHHMM(combined) : '';
+          return { value: nextValue, selectionStart: nextValue.length, selectionEnd: nextValue.length };
+        }
+
+        if (start > 0) {
+          const digitsBeforeCursor = value.slice(0, start).replace(/\D/g, '').length;
+          const allDigits = value.replace(/\D/g, '').padStart(4, '0');
+
+          if (digitsBeforeCursor > 0) {
+            const updatedDigits = allDigits.slice(0, digitsBeforeCursor - 1) + allDigits.slice(digitsBeforeCursor);
+            const significant = updatedDigits.replace(/^0+/, '');
+            const nextValue = significant ? formatLiveHHMM(significant) : '';
+
+            if (nextValue && start < 5) {
+              const targetDigitIdx = Math.max(0, digitsBeforeCursor - 1);
+              let newCursor = 0;
+              let seenDigits = 0;
+              while (newCursor < nextValue.length && seenDigits < targetDigitIdx) {
+                if (/\d/.test(nextValue[newCursor])) seenDigits++;
+                newCursor++;
+              }
+              return { value: nextValue, selectionStart: newCursor, selectionEnd: newCursor };
+            }
+
+            return { value: nextValue, selectionStart: nextValue.length, selectionEnd: nextValue.length };
+          }
+        }
+
+        return { value, selectionStart: start, selectionEnd: end };
+      }
+
+      function reduceNormalize(state) {
+        const digits = state.value.replace(/\D/g, '');
+        const nextValue = digits ? formatLiveHHMM(digits, { keepZeroes: true }) : '';
+        return { value: nextValue, selectionStart: nextValue.length, selectionEnd: nextValue.length };
+      }
+
+      function reduceEntry(state, action) {
+        switch (action.type) {
+          case 'digit':
+            return reduceDigit(state, action.key);
+          case 'backspace':
+            return reduceBackspace(state);
+          case 'normalize':
+            return reduceNormalize(state);
+          default:
+            return state;
+        }
+      }
+
+      function normalizeBlurValue(rawValue, policy) {
+        const value = String(rawValue ?? '');
+
+        if (policy.kind === 'clock') {
+          if (policy.allowEmpty && !value.trim()) return '';
+          const fallback = parseClock24Minutes(policy.defaultFormatted || '00:00', 0);
+          const mins = parseClock24Minutes(value, fallback);
+          const h = Math.floor(mins / 60);
+          const m = mins % 60;
+          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        if (!value.trim()) return '';
+        return formatDurationHHMM(parseDurationRightToLeft(value));
+      }
+
+      return { reduceEntry, normalizeBlurValue };
+    })();
+
+    globalThis.Entry = Entry;
+
     /**
-     * Unified handler for live right-to-left HH:MM entry:
-     * Intercepts digit keystrokes directly (so maxlength or cursor position never blocks entry)
-     * and handles paste/mobile input events cleanly.
+     * Thin DOM adapter around the pure Entry policy.
+     * The reducer owns the display value and caret mapping; this adapter only
+     * reads the current selection, applies the policy, writes the result back,
+     * and fires the existing side effects (onEdit / recalculate).
      */
     function bindLiveHHMMInput(inputEl, { onEdit = null, onBlurFormat = null } = {}) {
+      const apply = (action) => {
+        const state = {
+          value: inputEl.value,
+          selectionStart: inputEl.selectionStart ?? inputEl.value.length,
+          selectionEnd: inputEl.selectionEnd ?? inputEl.value.length
+        };
+        const next = Entry.reduceEntry(state, action);
+
+        inputEl.value = next.value;
+        try {
+          inputEl.setSelectionRange(next.selectionStart, next.selectionEnd);
+        } catch (_) {}
+
+        if (onEdit) onEdit();
+        recalculate();
+      };
+
       inputEl.addEventListener('keydown', (e) => {
-        // Intercept digit entry (0-9) for smooth right-to-left shifting
         if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
-          const selStart = inputEl.selectionStart ?? inputEl.value.length;
-          const selEnd = inputEl.selectionEnd ?? inputEl.value.length;
-
-          if (selEnd > selStart) {
-            // Replace selected digits
-            const before = inputEl.value.slice(0, selStart).replace(/\D/g, '');
-            const after = inputEl.value.slice(selEnd).replace(/\D/g, '');
-            const combined = (before + e.key + after).replace(/^0+/, '');
-            inputEl.value = combined ? formatLiveHHMM(combined, { keepZeroes: true }) : '00:00';
-          } else {
-            // Shift right-to-left as user types digits
-            const existingDigits = inputEl.value.replace(/\D/g, '').replace(/^0+/, '');
-            const nextDigits = (existingDigits + e.key).slice(-4);
-            inputEl.value = formatLiveHHMM(nextDigits, { keepZeroes: true });
-          }
-
-          const len = inputEl.value.length;
-          inputEl.setSelectionRange(len, len);
-          if (onEdit) onEdit();
-          recalculate();
+          apply({ type: 'digit', key: e.key });
           return;
         }
 
-        // Backspace deletes the digit immediately to the left of the cursor
         if (e.key === 'Backspace') {
           e.preventDefault();
-          const selStart = inputEl.selectionStart ?? inputEl.value.length;
-          const selEnd = inputEl.selectionEnd ?? inputEl.value.length;
-
-          if (selStart === 0 && selEnd === inputEl.value.length && inputEl.value.length > 0) {
-            inputEl.value = '';
-          } else if (selEnd > selStart) {
-            // Delete selected range of digits
-            const before = inputEl.value.slice(0, selStart).replace(/\D/g, '');
-            const after = inputEl.value.slice(selEnd).replace(/\D/g, '');
-            const combined = (before + after).replace(/^0+/, '');
-            inputEl.value = combined ? formatLiveHHMM(combined) : '';
-            const nextPos = inputEl.value.length;
-            inputEl.setSelectionRange(nextPos, nextPos);
-          } else if (selStart > 0) {
-            // Count how many digits exist strictly before the cursor
-            const digitsBeforeCursor = inputEl.value.slice(0, selStart).replace(/\D/g, '').length;
-            const allDigits = inputEl.value.replace(/\D/g, '').padStart(4, '0');
-
-            if (digitsBeforeCursor > 0) {
-              // Remove the digit just before the cursor
-              const updatedDigits =
-                allDigits.slice(0, digitsBeforeCursor - 1) + allDigits.slice(digitsBeforeCursor);
-              const significant = updatedDigits.replace(/^0+/, '');
-              inputEl.value = significant ? formatLiveHHMM(significant) : '';
-
-              // Restore cursor right after the remaining preceding digits if not at the end
-              if (inputEl.value && selStart < 5) {
-                const targetDigitIdx = Math.max(0, digitsBeforeCursor - 1);
-                let newCursor = 0;
-                let seenDigits = 0;
-                while (newCursor < inputEl.value.length && seenDigits < targetDigitIdx) {
-                  if (/\d/.test(inputEl.value[newCursor])) seenDigits++;
-                  newCursor++;
-                }
-                inputEl.setSelectionRange(newCursor, newCursor);
-              } else {
-                const len = inputEl.value.length;
-                inputEl.setSelectionRange(len, len);
-              }
-            }
-          }
-
-          if (onEdit) onEdit();
-          recalculate();
+          apply({ type: 'backspace' });
         }
       });
 
-      // Fallback for mobile virtual keyboards / paste events
-      inputEl.addEventListener('input', () => {
-        const digitsOnly = inputEl.value.replace(/\D/g, '');
-        inputEl.value = digitsOnly ? formatLiveHHMM(digitsOnly, { keepZeroes: true }) : '';
-        const len = inputEl.value.length;
-        try {
-          inputEl.setSelectionRange(len, len);
-        } catch (_) {}
-        if (onEdit) onEdit();
-        recalculate();
-      });
+      inputEl.addEventListener('input', () => apply({ type: 'normalize' }));
 
       inputEl.addEventListener('blur', () => {
         if (onBlurFormat) onBlurFormat(inputEl);
@@ -679,14 +727,11 @@
       bindLiveHHMMInput(inputEl, {
         onEdit: onManualEdit,
         onBlurFormat: (el) => {
-          if (allowEmpty && !el.value.trim()) {
-            el.value = '';
-            return;
-          }
-          const mins = parseClock24Minutes(el.value, parseClock24Minutes(defaultFormatted, 0));
-          const h = Math.floor(mins / 60);
-          const m = mins % 60;
-          el.value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+          el.value = Entry.normalizeBlurValue(el.value, {
+            kind: 'clock',
+            defaultFormatted,
+            allowEmpty
+          });
         }
       });
     }
@@ -698,12 +743,7 @@
     function attachDurationRTLBehavior(inputEl) {
       bindLiveHHMMInput(inputEl, {
         onBlurFormat: (el) => {
-          if (!el.value.trim()) {
-            el.value = '';
-            return;
-          }
-          const mins = parseDurationRightToLeft(el.value);
-          el.value = formatDurationHHMM(mins);
+          el.value = Entry.normalizeBlurValue(el.value, { kind: 'duration' });
         }
       });
     }

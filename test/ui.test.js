@@ -42,6 +42,8 @@ class FakeElement {
     this._innerHTML;
     this._listeners = new Map();
     this._onclick = null;
+    this.selectionStart = 0;
+    this.selectionEnd = 0;
     this.classList = new FakeClassList('');
     this.style = { setProperty(key, value) { this[key] = value; } };
   }
@@ -111,6 +113,32 @@ class FakeElement {
 
   dispatch(type, event = {}) {
     (this._listeners.get(type) || []).forEach(handler => handler(event));
+  }
+
+  setSelectionRange(start, end) {
+    this.selectionStart = start;
+    this.selectionEnd = end;
+  }
+
+  dispatchKeydown(init) {
+    let prevented = false;
+    const event = {
+      key: init.key,
+      ctrlKey: !!init.ctrlKey,
+      metaKey: !!init.metaKey,
+      altKey: !!init.altKey,
+      preventDefault() { prevented = true; }
+    };
+    for (const handler of this._listeners.get('keydown') || []) handler(event);
+    return prevented;
+  }
+
+  dispatchInput() {
+    for (const handler of this._listeners.get('input') || []) handler({});
+  }
+
+  dispatchBlur() {
+    for (const handler of this._listeners.get('blur') || []) handler({});
   }
 
   focus() {}
@@ -672,4 +700,47 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
   assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300');
   assert.strictEqual(els.mathOriginTimeout.textContent, '12:46 EST');
   assert.strictEqual(els.mathFinalTimeout.textContent, '12:46 EST');
+});
+
+test('DOM entry: typing into the initialized check-in input uses the pure policy', () => {
+  const { els, fireDomReady } = loadApp();
+  fireDomReady();
+
+  const checkin = els.checkinInput;
+  checkin.value = '';
+  checkin.selectionStart = 0;
+  checkin.selectionEnd = 0;
+
+  checkin.dispatchKeydown({ key: '7' });
+  assert.strictEqual(checkin.value, '00:07');
+  assert.strictEqual(checkin.selectionStart, 5);
+  assert.strictEqual(checkin.selectionEnd, 5);
+
+  checkin.dispatchKeydown({ key: '3' });
+  assert.strictEqual(checkin.value, '00:73');
+
+  checkin.dispatchKeydown({ key: '0' });
+  assert.strictEqual(checkin.value, '07:30');
+
+  checkin.value = '07:30';
+  checkin.selectionStart = 0;
+  checkin.selectionEnd = 2;
+  checkin.dispatchKeydown({ key: '1' });
+  assert.strictEqual(checkin.value, '01:30');
+
+  checkin.value = '07:30';
+  checkin.selectionStart = 5;
+  checkin.selectionEnd = 5;
+  checkin.dispatchKeydown({ key: 'Backspace' });
+  assert.strictEqual(checkin.value, '00:73');
+
+  checkin.value = '130';
+  checkin.selectionStart = 3;
+  checkin.selectionEnd = 3;
+  checkin.dispatchInput();
+  assert.strictEqual(checkin.value, '01:30');
+
+  checkin.value = '730';
+  checkin.dispatchBlur();
+  assert.strictEqual(checkin.value, '07:30');
 });
