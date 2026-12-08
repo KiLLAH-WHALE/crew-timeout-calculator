@@ -1,0 +1,454 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const START = HTML.lastIndexOf('<script>') + '<script>'.length;
+const END = HTML.lastIndexOf('</script>');
+const SOURCE = HTML.slice(START, END);
+
+const SELECT_IDS = new Set(['tripTypeSelect', 'originTzSelect', 'currentTzSelect']);
+const INITIAL_CLASSES = {
+  skdInputContainer: '',
+  tripTypeFootnote: 'hidden'
+};
+
+const plain = value => JSON.parse(JSON.stringify(value));
+
+class FakeClassList {
+  constructor(initial) {
+    this.set = new Set(String(initial || '').split(/\s+/).filter(Boolean));
+  }
+  add(...names) { names.forEach(name => this.set.add(name)); }
+  remove(...names) { names.forEach(name => this.set.delete(name)); }
+  contains(name) { return this.set.has(name); }
+  replace(value) { this.set = new Set(String(value).split(/\s+/).filter(Boolean)); }
+  get value() { return [...this.set].join(' '); }
+  [Symbol.iterator]() { return this.set[Symbol.iterator](); }
+}
+
+class FakeElement {
+  constructor(tag, id) {
+    this.tagName = (tag || 'div').toUpperCase();
+    this.id = id || '';
+    this.children = [];
+    this.parentNode = null;
+    this.value = '';
+    this.attrs = {};
+    this._selected = false;
+    this._textContent;
+    this._innerHTML;
+    this._listeners = new Map();
+    this._onclick = null;
+    this.classList = new FakeClassList('');
+    this.style = { setProperty(key, value) { this[key] = value; } };
+  }
+
+  get className() { return this.classList.value; }
+  set className(value) { this.classList.replace(value); }
+
+  set innerHTML(value) {
+    this._innerHTML = value;
+    if (value === '') {
+      this.children = [];
+      this.value = '';
+    }
+  }
+  get innerHTML() { return this._innerHTML || ''; }
+
+  set textContent(value) {
+    this._textContent = String(value);
+    if (value === '') this.children = [];
+  }
+  get textContent() {
+    return this._textContent !== undefined
+      ? this._textContent
+      : this.children.map(child => child.textContent).join('');
+  }
+
+  get selected() { return this._selected; }
+  set selected(value) {
+    this._selected = !!value;
+    if (this._selected && this.parentNode && this.parentNode.tagName === 'SELECT') {
+      this.parentNode.children.forEach(child => { if (child !== this) child.selected = false; });
+      this.parentNode.value = this.value;
+    }
+  }
+
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    if (this.tagName === 'SELECT') {
+      if (this.children.length === 1) this.value = child.value;
+      if (child.selected) this.value = child.value;
+    }
+    return child;
+  }
+
+  setAttribute(key, value) { this.attrs[key] = value; }
+  getAttribute(key) { return this.attrs[key]; }
+
+  addEventListener(type, handler) {
+    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    this._listeners.get(type).push(handler);
+  }
+
+  removeEventListener(type, handler) {
+    const handlers = this._listeners.get(type) || [];
+    const index = handlers.indexOf(handler);
+    if (index >= 0) handlers.splice(index, 1);
+  }
+
+  click() {
+    if (this._onclick) this._onclick({ preventDefault() {} });
+    (this._listeners.get('click') || []).forEach(handler => handler({ preventDefault() {} }));
+  }
+
+  set onclick(handler) { this._onclick = handler; }
+  get onclick() { return this._onclick; }
+
+  dispatch(type, event = {}) {
+    (this._listeners.get(type) || []).forEach(handler => handler(event));
+  }
+
+  focus() {}
+}
+
+function makeDocument() {
+  const els = {};
+  const root = new FakeElement('html');
+  const document = {
+    getElementById(id) {
+      if (!els[id]) {
+        const tag = SELECT_IDS.has(id) ? 'select' : 'div';
+        els[id] = new FakeElement(tag, id);
+        if (INITIAL_CLASSES[id] !== undefined) els[id].className = INITIAL_CLASSES[id];
+      }
+      return els[id];
+    },
+    createElement(tag) { return new FakeElement(tag); },
+    documentElement: root,
+    activeElement: null
+  };
+  return { document, els, root };
+}
+
+function loadApp() {
+  const { document, els, root } = makeDocument();
+  let domReady = null;
+  const window = {
+    addEventListener(type, handler) { if (type === 'DOMContentLoaded') domReady = handler; }
+  };
+  const sandbox = {
+    document,
+    window,
+    setInterval() { return 1; },
+    clearInterval() {},
+    console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(SOURCE, sandbox, { filename: 'index.html' });
+  return {
+    sandbox,
+    els,
+    root,
+    fireDomReady() { if (domReady) domReady(); },
+    state: () => vm.runInContext('appState', sandbox),
+    airlines: () => vm.runInContext('AIRLINES', sandbox),
+    timeZones: () => vm.runInContext('US_TIMEZONES', sandbox)
+  };
+}
+
+const ACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition';
+const INACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
+const FUTURE_SLOT_CLASS = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
+const SELECTED_RELEASE_CLASS = 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs';
+const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition';
+
+test('airline bar: active pill and future slot for the single configured airline', () => {
+  const { sandbox, els, airlines } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  const bar = els.airlineSegmentedBar;
+  assert.strictEqual(bar.className, 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10');
+  assert.strictEqual(bar.children.length, 2);
+
+  const pill = bar.children[0];
+  assert.strictEqual(pill.tagName, 'BUTTON');
+  assert.strictEqual(pill.textContent, 'Dorito');
+  assert.strictEqual(pill.style.backgroundColor, airlines().dorito.colors.pillActiveBg);
+  assert.strictEqual(pill.style.color, airlines().dorito.colors.pillActiveText);
+  assert.strictEqual(pill.className, ACTIVE_PILL_CLASS);
+
+  const slot = bar.children[1];
+  assert.strictEqual(slot.tagName, 'DIV');
+  assert.strictEqual(slot.textContent, '+ More Airlines Soon');
+  assert.strictEqual(slot.className, FUTURE_SLOT_CLASS);
+});
+
+test('airline selection: applies theme CSS variables and release-aware labels', () => {
+  const { sandbox, els, root, airlines } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  const colors = airlines().dorito.colors;
+  assert.strictEqual(root.style['--brand-header-bg'], colors.headerBg);
+  assert.strictEqual(root.style['--brand-header-text'], colors.headerText);
+  assert.strictEqual(root.style['--brand-primary'], colors.primary);
+  assert.strictEqual(root.style['--brand-accent'], colors.accent);
+  assert.strictEqual(root.style['--brand-accent-soft'], colors.accentSoft);
+  assert.strictEqual(root.style['--brand-accent-border'], colors.accentBorder);
+  assert.strictEqual(root.style['--brand-pill-active-bg'], colors.pillActiveBg);
+  assert.strictEqual(root.style['--brand-pill-active-text'], colors.pillActiveText);
+
+  assert.strictEqual(els.airlineCodeBadge.textContent, 'DORITO OPS');
+  assert.strictEqual(els.airlineThemeLabel.textContent, 'Dorito Livery');
+  assert.strictEqual(els.step3Heading.textContent, 'Last Leg Block & Release');
+  assert.strictEqual(els.releaseRequirementLabel.textContent, 'Release Requirement');
+  assert.strictEqual(els.currentTzHelper.textContent, 'Select station timezone after release');
+});
+
+test('trip type: first option is selected and drives badge, helper, SKD visibility, and footnote', () => {
+  const { sandbox, els } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  const select = els.tripTypeSelect;
+  assert.strictEqual(select.children.length, 5);
+  assert.strictEqual(select.value, 'single_day');
+  assert.strictEqual(select.children[0].selected, true);
+  assert.strictEqual(select.children[1].selected, false);
+  assert.strictEqual(select.children[0].textContent, 'DOM/INTL Single Day Rotation');
+
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00 or SKD+2:00');
+  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM if greater than 15:00');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
+  assert.strictEqual(els.tripTypeFootnote.textContent, '');
+  assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), true);
+});
+
+test('trip type: multi-day hides the SKD input and keeps the threshold helper', () => {
+  const { sandbox, els } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  els.tripTypeSelect.value = 'multi_day';
+  sandbox.handleTripTypeChange();
+
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00');
+  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM if greater than 15:00');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
+  assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), true);
+});
+
+test('trip type: exception market shows the SKD input and the contractual footnote', () => {
+  const { sandbox, els } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  els.tripTypeSelect.value = 'exception_single';
+  sandbox.handleTripTypeChange();
+
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Max SKD+2:00');
+  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
+  assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), false);
+  assert.strictEqual(
+    els.tripTypeFootnote.textContent,
+    '*Exception Markets: Rotations identified pre-month in the bid packet that can be flown within one duty period due to market frequency or security issues (e.g., JFK-GEO-JFK).'
+  );
+});
+
+test('release options: first option selected by default; click reselects and recalculates', () => {
+  const { sandbox, els, state } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  const grid = els.releaseOptionsGrid;
+  assert.strictEqual(grid.children.length, 2);
+  const [domestic, passport] = grid.children;
+
+  assert.strictEqual(domestic.className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(passport.className, UNSELECTED_RELEASE_CLASS);
+  assert.match(domestic.innerHTML, /0:15 — Domestic \/ Standard/);
+  assert.match(domestic.innerHTML, /Standard post-block/);
+  assert.match(domestic.innerHTML, /border-slate-900 bg-slate-900/);
+  assert.match(passport.innerHTML, /0:30 — Passport Required/);
+  assert.match(passport.innerHTML, /Intl or customs/);
+  assert.match(passport.innerHTML, /border-slate-400/);
+  assert.doesNotMatch(passport.innerHTML, /w-1\.5 h-1\.5 rounded-full bg-white/);
+
+  passport.click();
+
+  assert.strictEqual(state().selectedReleaseMins, 30);
+  assert.strictEqual(state().selectedReleaseShortName, 'Passport Req');
+  assert.strictEqual(grid.children[0].className, UNSELECTED_RELEASE_CLASS);
+  assert.strictEqual(grid.children[1].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Passport Req):');
+  assert.strictEqual(els.mathReleaseVal.textContent, '-00:30');
+});
+
+test('release options: resets to the airline default when the stored release is not offered', () => {
+  const { sandbox, els, state, airlines } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  state().selectedReleaseMins = 999;
+  state().selectedReleaseShortName = 'Bogus';
+  sandbox.populateReleaseOptions(airlines().dorito);
+
+  assert.strictEqual(state().selectedReleaseMins, 15);
+  assert.strictEqual(state().selectedReleaseShortName, 'Domestic');
+  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.releaseOptionsGrid.children[1].className, UNSELECTED_RELEASE_CLASS);
+});
+
+test('time zone selects: populate origin and current options from US_TIMEZONES', () => {
+  const { sandbox, els, timeZones } = loadApp();
+  sandbox.populateTimeZoneSelects();
+
+  const zones = timeZones();
+  assert.strictEqual(els.originTzSelect.children.length, zones.length);
+  assert.strictEqual(els.currentTzSelect.children.length, zones.length);
+  assert.strictEqual(els.originTzSelect.children[0].value, zones[0].offset);
+  assert.strictEqual(els.originTzSelect.children[0].textContent, 'EST (UTC-5)');
+  assert.strictEqual(els.originTzSelect.children[5].textContent, 'HST (UTC-10)');
+  assert.strictEqual(els.currentTzSelect.children[0].textContent, 'Eastern (EST) — UTC-5');
+  assert.strictEqual(els.currentTzSelect.children[5].textContent, 'Hawaii (HST) — UTC-10');
+});
+
+test('airline reselection resets trip type and release to the first options', () => {
+  const { sandbox, els, state } = loadApp();
+  sandbox.selectAirline('dorito');
+
+  els.tripTypeSelect.value = 'multi_day';
+  sandbox.handleTripTypeChange();
+  state().selectedReleaseMins = 30;
+  state().selectedReleaseShortName = 'Passport Req';
+
+  sandbox.selectAirline('dorito');
+
+  assert.strictEqual(state().selectedTripTypeId, 'single_day');
+  assert.strictEqual(state().selectedReleaseMins, 30);
+  assert.strictEqual(state().selectedReleaseShortName, 'Passport Req');
+  assert.strictEqual(els.tripTypeSelect.value, 'single_day');
+  assert.strictEqual(els.releaseOptionsGrid.children[0].className, UNSELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.releaseOptionsGrid.children[1].className, SELECTED_RELEASE_CLASS);
+
+  state().selectedReleaseMins = 999;
+  state().selectedReleaseShortName = 'Bogus';
+  sandbox.selectAirline('dorito');
+
+  assert.strictEqual(state().selectedReleaseMins, 15);
+  assert.strictEqual(state().selectedReleaseShortName, 'Domestic');
+  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.releaseOptionsGrid.children[1].className, UNSELECTED_RELEASE_CLASS);
+});
+
+test('DOMContentLoaded: initializes controls and wires change/click handlers', () => {
+  const { els, fireDomReady } = loadApp();
+  fireDomReady();
+
+  assert.strictEqual(els.airlineSegmentedBar.children[0].textContent, 'Dorito');
+  assert.strictEqual(els.airlineSegmentedBar.children[1].textContent, '+ More Airlines Soon');
+  assert.strictEqual(els.tripTypeSelect.value, 'single_day');
+  assert.strictEqual(els.tripTypeSelect.children.length, 5);
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00 or SKD+2:00');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
+  assert.strictEqual(els.releaseOptionsGrid.children.length, 2);
+  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.originTzSelect.children.length, 6);
+  assert.strictEqual(els.currentTzSelect.children.length, 6);
+
+  // Trip type change through the wired change listener
+  els.tripTypeSelect.value = 'multi_day';
+  els.tripTypeSelect.dispatch('change');
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
+
+  // Release click through the wired click listener
+  els.releaseOptionsGrid.children[1].click();
+  assert.strictEqual(els.releaseOptionsGrid.children[0].className, UNSELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.releaseOptionsGrid.children[1].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Passport Req):');
+});
+
+test('UI transitions: airline selection, trip type validation, and release selection/reset', () => {
+  const { sandbox, airlines } = loadApp();
+  const UI = sandbox.UI;
+  const d = airlines().dorito;
+  const base = {
+    activeAirlineId: 'dorito',
+    selectedTripTypeId: 'single_day',
+    selectedReleaseMins: 15,
+    selectedReleaseShortName: 'Domestic'
+  };
+
+  assert.strictEqual(UI.selectAirlineTransition(base, 'unknown', airlines()), base);
+  assert.deepStrictEqual(plain(UI.selectAirlineTransition(base, 'dorito', airlines())), { ...base });
+
+  assert.strictEqual(UI.tripTypeTransition(base, d, 'multi_day').selectedTripTypeId, 'multi_day');
+  assert.strictEqual(UI.tripTypeTransition(base, d, 'unknown').selectedTripTypeId, 'single_day');
+
+  assert.strictEqual(UI.releaseTransition(base, d, 30).selectedReleaseMins, 30);
+  assert.strictEqual(UI.releaseTransition(base, d, 30).selectedReleaseShortName, 'Passport Req');
+  assert.strictEqual(UI.releaseTransition(base, d, 999), base);
+
+  const reset = UI.releaseResetTransition({ ...base, selectedReleaseMins: 999 }, d);
+  assert.strictEqual(reset.selectedReleaseMins, 15);
+  assert.strictEqual(reset.selectedReleaseShortName, 'Domestic');
+  assert.strictEqual(UI.releaseResetTransition(base, d), base);
+});
+
+test('UI view models: airline bar, trip type, release, and time zone projections', () => {
+  const { sandbox, airlines, timeZones } = loadApp();
+  const UI = sandbox.UI;
+  const d = airlines().dorito;
+  const state = {
+    activeAirlineId: 'dorito',
+    selectedTripTypeId: 'multi_day',
+    selectedReleaseMins: 30,
+    selectedReleaseShortName: 'Passport Req'
+  };
+
+  const bar = UI.airlineBarView(airlines(), state);
+  assert.strictEqual(bar.className, 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10');
+  assert.strictEqual(bar.buttons[0].isSelected, true);
+  assert.strictEqual(bar.buttons[0].backgroundColor, d.colors.pillActiveBg);
+  assert.strictEqual(bar.buttons[0].color, d.colors.pillActiveText);
+  assert.strictEqual(bar.buttons[0].className, ACTIVE_PILL_CLASS);
+  assert.strictEqual(bar.futureSlot.textContent, '+ More Airlines Soon');
+
+  assert.deepStrictEqual(plain(UI.airlineLabels(d)), {
+    step3Heading: 'Last Leg Block & Release',
+    releaseRequirementLabel: 'Release Requirement',
+    currentTzHelper: 'Select station timezone after release'
+  });
+
+  const tripOptions = UI.tripTypeOptions(d, 'exception_single');
+  assert.strictEqual(tripOptions.length, 5);
+  assert.strictEqual(tripOptions[0].selected, false);
+  assert.strictEqual(tripOptions[2].selected, true);
+
+  const exceptionTrip = d.tripTypes.find(trip => trip.id === 'exception_single');
+  assert.deepStrictEqual(plain(UI.tripTypeView(d, exceptionTrip)), {
+    activeRuleBadge: 'Max SKD+2:00',
+    skdHelperText: 'Enter scheduled duty in HH:MM',
+    skdContainerHidden: false,
+    footnoteText: exceptionTrip.footnote,
+    footnoteHidden: false
+  });
+
+  const releases = UI.releaseOptionsView(d, state);
+  assert.strictEqual(releases.selectedReleaseMins, 30);
+  assert.strictEqual(releases.selectedReleaseShortName, 'Passport Req');
+  assert.strictEqual(releases.buttons[0].isSelected, false);
+  assert.strictEqual(releases.buttons[1].isSelected, true);
+  assert.match(releases.buttons[1].innerHTML, /Passport Required/);
+
+  const invalidRelease = UI.releaseOptionsView(d, { ...state, selectedReleaseMins: 999 });
+  assert.strictEqual(invalidRelease.selectedReleaseMins, 15);
+  assert.strictEqual(invalidRelease.buttons[0].isSelected, true);
+
+  const zones = UI.timeZoneOptions(timeZones());
+  assert.strictEqual(zones.origin.length, 6);
+  assert.strictEqual(zones.origin[0].value, -5);
+  assert.strictEqual(zones.origin[0].textContent, 'EST (UTC-5)');
+  assert.strictEqual(zones.current[5].textContent, 'Hawaii (HST) — UTC-10');
+});

@@ -95,7 +95,7 @@
         <div class="text-right bg-black/25 border border-white/15 rounded-2xl px-2.5 py-1.5">
           <div class="flex items-center justify-end gap-1.5">
             <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
-            <button type="button" id="syncLiveBtn" onclick="syncNowToLiveClock()" title="Sync to current device 24h time" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition">
+            <button type="button" id="syncLiveBtn" title="Sync to current device 24h time" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/15 hover:bg-white/25 text-white transition">
               LIVE
             </button>
           </div>
@@ -142,7 +142,6 @@
         <div class="relative">
           <select
             id="tripTypeSelect"
-            onchange="handleTripTypeChange()"
             class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-2.5 pr-8 py-2 text-[11px] sm:text-xs font-semibold text-slate-900 outline-none focus:border-slate-900 focus:bg-white transition truncate leading-tight"
           >
             <!-- Populated dynamically from active airline config -->
@@ -204,7 +203,6 @@
             <div class="relative">
               <select
                 id="originTzSelect"
-                onchange="recalculate()"
                 class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
               >
                 <!-- Populated via JS -->
@@ -275,7 +273,6 @@
         <div class="relative">
           <select
             id="currentTzSelect"
-            onchange="recalculate()"
             class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-9 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
           >
             <!-- Populated via JS -->
@@ -343,7 +340,6 @@
           <button
             type="button"
             id="toggleMathBtn"
-            onclick="toggleMathDrawer()"
             aria-expanded="false"
             class="w-full flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-950 py-1 transition"
           >
@@ -502,7 +498,7 @@
     // =========================================================================
     // 2. APPLICATION STATE
     // =========================================================================
-    const appState = {
+    let appState = {
       activeAirlineId: 'dorito',
       selectedTripTypeId: 'single_day',
       selectedReleaseMins: 15,
@@ -743,224 +739,441 @@
 
     // =========================================================================
     // 4. AIRLINE THEME & UI POPULATION
+    //
+    // The UI namespace owns the pure parts of this layer:
+    //   - state transitions (select airline / trip type / release / reset)
+    //   - view models (exact class tokens, labels, option lists, release markup)
+    //   - write-only renderers that turn a view model into DOM
+    //
+    // The wiring functions below are thin: they read appState, apply a transition,
+    // render the view model, and hand calculation back to recalculate().
     // =========================================================================
-    function renderAirlineSelector() {
-      const bar = document.getElementById('airlineSegmentedBar');
-      bar.innerHTML = '';
-
-      const airlineKeys = Object.keys(AIRLINES);
-      // Adjust grid columns dynamically when more airlines are added
-      bar.className = airlineKeys.length === 1
-        ? 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10'
-        : `grid grid-cols-${Math.min(airlineKeys.length, 4)} gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10`;
-
-      airlineKeys.forEach(key => {
-        const airline = AIRLINES[key];
-        const isActive = appState.activeAirlineId === key;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = airline.name;
-        btn.style.backgroundColor = isActive ? airline.colors.pillActiveBg : 'transparent';
-        btn.style.color = isActive ? airline.colors.pillActiveText : '#CBD5E1';
-        btn.className = isActive
-          ? 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition'
-          : 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
-        btn.onclick = () => selectAirline(key);
-        bar.appendChild(btn);
-      });
-
-      // Subtle slot indicator showing future multi-airline extensibility
-      if (airlineKeys.length === 1) {
-        const futureSlot = document.createElement('div');
-        futureSlot.className = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
-        futureSlot.textContent = '+ More Airlines Soon';
-        bar.appendChild(futureSlot);
+    const UI = (() => {
+      // --- Pure state transitions -------------------------------------------
+      function selectAirlineTransition(state, airlineId, airlines) {
+        if (!airlines[airlineId]) return state;
+        return { ...state, activeAirlineId: airlineId };
       }
+
+      function tripTypeTransition(state, airline, tripTypeId) {
+        const exists = airline.tripTypes.some(trip => trip.id === tripTypeId);
+        return { ...state, selectedTripTypeId: exists ? tripTypeId : airline.tripTypes[0].id };
+      }
+
+      function releaseTransition(state, airline, releaseMins) {
+        const option = airline.releaseOptions.find(candidate => candidate.mins === releaseMins);
+        if (!option) return state;
+        return {
+          ...state,
+          selectedReleaseMins: option.mins,
+          selectedReleaseShortName: option.shortName
+        };
+      }
+
+      function releaseResetTransition(state, airline) {
+        const exists = airline.releaseOptions.some(option => option.mins === state.selectedReleaseMins);
+        if (exists) return state;
+        const fallback = airline.releaseOptions[0];
+        return {
+          ...state,
+          selectedReleaseMins: fallback.mins,
+          selectedReleaseShortName: fallback.shortName
+        };
+      }
+
+      // --- Pure view models --------------------------------------------------
+      function airlineBarView(airlines, state) {
+        const airlineKeys = Object.keys(airlines);
+        // Adjust grid columns dynamically when more airlines are added
+        const gridColClasses = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' };
+        const colCount = airlineKeys.length === 1 ? 2 : Math.min(airlineKeys.length, 4);
+        return {
+          className: `grid ${gridColClasses[colCount]} gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10`,
+          buttons: airlineKeys.map(key => {
+            const airline = airlines[key];
+            const isActive = state.activeAirlineId === key;
+            return {
+              key,
+              label: airline.name,
+              isSelected: isActive,
+              className: isActive
+                ? 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition'
+                : 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition',
+              backgroundColor: isActive ? airline.colors.pillActiveBg : 'transparent',
+              color: isActive ? airline.colors.pillActiveText : '#CBD5E1'
+            };
+          }),
+          futureSlot: airlineKeys.length === 1 ? {
+            className: 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none',
+            textContent: '+ More Airlines Soon'
+          } : null
+        };
+      }
+
+      function airlineLabels(airline) {
+        const releaseTerm = airline.releaseTerm || 'Release';
+        const releaseTermLower = releaseTerm.toLowerCase();
+        return {
+          step3Heading: `Last Leg Block & ${releaseTerm}`,
+          releaseRequirementLabel: `${releaseTerm} Requirement`,
+          currentTzHelper: `Select station timezone after ${releaseTermLower}`
+        };
+      }
+
+      function tripTypeOptions(airline, selectedTripTypeId) {
+        return airline.tripTypes.map(trip => ({
+          value: trip.id,
+          label: trip.label,
+          selected: trip.id === selectedTripTypeId
+        }));
+      }
+
+      function tripTypeView(airline, trip) {
+        return {
+          activeRuleBadge: trip.shortBadge,
+          skdHelperText: trip.skdOnly
+            ? 'Enter scheduled duty in HH:MM'
+            : `Enter scheduled duty in HH:MM if greater than ${trip.skdThresholdLabel}`,
+          skdContainerHidden: !trip.needsSkd,
+          footnoteText: trip.footnote,
+          footnoteHidden: !trip.footnote
+        };
+      }
+
+      function releaseOptionsView(airline, state) {
+        const selected = airline.releaseOptions.some(option => option.mins === state.selectedReleaseMins)
+          ? state.selectedReleaseMins
+          : airline.releaseOptions[0].mins;
+        const selectedOption = airline.releaseOptions.find(option => option.mins === selected);
+
+        return {
+          selectedReleaseMins: selected,
+          selectedReleaseShortName: selectedOption.shortName,
+          buttons: airline.releaseOptions.map(option => {
+            const isSelected = selected === option.mins;
+            return {
+              mins: option.mins,
+              shortName: option.shortName,
+              isSelected,
+              className: isSelected
+                ? 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs'
+                : 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition',
+              innerHTML: `
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-extrabold leading-snug ${isSelected ? 'text-slate-950' : 'text-slate-700'}">${option.label}</span>
+            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border ${isSelected ? 'border-slate-900 bg-slate-900' : 'border-slate-400'}">
+              ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+            </span>
+          </div>
+          <div class="text-[11px] ${isSelected ? 'text-slate-700 font-medium' : 'text-slate-500'} mt-0.5">${option.sublabel}</div>
+        `
+            };
+          })
+        };
+      }
+
+      function timeZoneOptions(timeZones) {
+        return {
+          origin: timeZones.map(tz => ({
+            value: tz.offset,
+            textContent: `${tz.code} (UTC${tz.offset})`
+          })),
+          current: timeZones.map(tz => ({
+            value: tz.offset,
+            textContent: `${tz.name} — UTC${tz.offset}`
+          }))
+        };
+      }
+
+      // --- Write-only renderers ----------------------------------------------
+      function renderAirlineBar(barEl, view, { onSelect }) {
+        barEl.innerHTML = '';
+        barEl.className = view.className;
+
+        view.buttons.forEach(btn => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.textContent = btn.label;
+          el.style.backgroundColor = btn.backgroundColor;
+          el.style.color = btn.color;
+          el.className = btn.className;
+          el.addEventListener('click', () => onSelect(btn.key));
+          barEl.appendChild(el);
+        });
+
+        if (view.futureSlot) {
+          const el = document.createElement('div');
+          el.className = view.futureSlot.className;
+          el.textContent = view.futureSlot.textContent;
+          barEl.appendChild(el);
+        }
+      }
+
+      function renderTripTypeSelect(selectEl, options) {
+        selectEl.innerHTML = '';
+        options.forEach(option => {
+          const el = document.createElement('option');
+          el.value = option.value;
+          el.textContent = option.label;
+          if (option.selected) el.selected = true;
+          selectEl.appendChild(el);
+        });
+      }
+
+      function renderReleaseOptions(gridEl, view, { onSelect }) {
+        gridEl.innerHTML = '';
+        view.buttons.forEach(btn => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = btn.className;
+          el.innerHTML = btn.innerHTML;
+          el.addEventListener('click', () => onSelect(btn.mins));
+          gridEl.appendChild(el);
+        });
+      }
+
+      function renderTimeZoneSelects(originEl, currentEl, view) {
+        originEl.innerHTML = '';
+        currentEl.innerHTML = '';
+
+        view.origin.forEach(option => {
+          const el = document.createElement('option');
+          el.value = option.value;
+          el.textContent = option.textContent;
+          originEl.appendChild(el);
+        });
+
+        view.current.forEach(option => {
+          const el = document.createElement('option');
+          el.value = option.value;
+          el.textContent = option.textContent;
+          currentEl.appendChild(el);
+        });
+      }
+
+      return {
+        selectAirlineTransition,
+        tripTypeTransition,
+        releaseTransition,
+        releaseResetTransition,
+        airlineBarView,
+        airlineLabels,
+        tripTypeOptions,
+        tripTypeView,
+        releaseOptionsView,
+        timeZoneOptions,
+        renderAirlineBar,
+        renderTripTypeSelect,
+        renderReleaseOptions,
+        renderTimeZoneSelects
+      };
+    })();
+
+    // Explicit namespace: wiring and tests reach the pure UI API without collisions.
+    globalThis.UI = UI;
+
+    // --- Thin wiring: appState is the single source of truth -------------------
+    function applyAirline(airline) {
+      const colors = airline.colors;
+      const root = document.documentElement;
+      root.style.setProperty('--brand-header-bg', colors.headerBg);
+      root.style.setProperty('--brand-header-text', colors.headerText);
+      root.style.setProperty('--brand-primary', colors.primary);
+      root.style.setProperty('--brand-accent', colors.accent);
+      root.style.setProperty('--brand-accent-soft', colors.accentSoft);
+      root.style.setProperty('--brand-accent-border', colors.accentBorder);
+      root.style.setProperty('--brand-pill-active-bg', colors.pillActiveBg);
+      root.style.setProperty('--brand-pill-active-text', colors.pillActiveText);
+
+      document.getElementById('airlineCodeBadge').textContent = airline.opsBadge;
+      document.getElementById('airlineThemeLabel').textContent = airline.themeLabel;
+
+      const labels = UI.airlineLabels(airline);
+      document.getElementById('step3Heading').textContent = labels.step3Heading;
+      document.getElementById('releaseRequirementLabel').textContent = labels.releaseRequirementLabel;
+      document.getElementById('currentTzHelper').textContent = labels.currentTzHelper;
+    }
+
+    function renderAirlineBar() {
+      UI.renderAirlineBar(
+        document.getElementById('airlineSegmentedBar'),
+        UI.airlineBarView(AIRLINES, appState),
+        { onSelect: (airlineId) => selectAirline(airlineId) }
+      );
+    }
+
+    function renderTripType(airline) {
+      const select = document.getElementById('tripTypeSelect');
+      const trip = airline.tripTypes.find(candidate => candidate.id === appState.selectedTripTypeId)
+        || airline.tripTypes[0];
+
+      UI.renderTripTypeSelect(select, UI.tripTypeOptions(airline, appState.selectedTripTypeId));
+
+      const view = UI.tripTypeView(airline, trip);
+      document.getElementById('activeRuleBadge').textContent = view.activeRuleBadge;
+      document.getElementById('skdHelperText').textContent = view.skdHelperText;
+
+      const skdContainer = document.getElementById('skdInputContainer');
+      if (view.skdContainerHidden) {
+        skdContainer.classList.add('hidden');
+      } else {
+        skdContainer.classList.remove('hidden');
+      }
+
+      const footnoteEl = document.getElementById('tripTypeFootnote');
+      footnoteEl.textContent = view.footnoteText;
+      if (view.footnoteHidden) {
+        footnoteEl.classList.add('hidden');
+      } else {
+        footnoteEl.classList.remove('hidden');
+      }
+    }
+
+    function populateReleaseOptions(airline) {
+      appState = UI.releaseResetTransition(appState, airline);
+      UI.renderReleaseOptions(
+        document.getElementById('releaseOptionsGrid'),
+        UI.releaseOptionsView(airline, appState),
+        { onSelect: (releaseMins) => {
+          appState = UI.releaseTransition(appState, airline, releaseMins);
+          populateReleaseOptions(airline);
+          recalculate();
+        } }
+      );
+    }
+
+    function populateTimeZoneSelects() {
+      UI.renderTimeZoneSelects(
+        document.getElementById('originTzSelect'),
+        document.getElementById('currentTzSelect'),
+        UI.timeZoneOptions(US_TIMEZONES)
+      );
     }
 
     function selectAirline(airlineId) {
       const airline = AIRLINES[airlineId];
       if (!airline) return;
 
-      appState.activeAirlineId = airlineId;
+      appState = UI.selectAirlineTransition(appState, airlineId, AIRLINES);
+      appState = UI.tripTypeTransition(appState, airline, airline.tripTypes[0].id);
 
-      // Apply CSS Custom Properties for Airline Color Scheme
-      const root = document.documentElement;
-      root.style.setProperty('--brand-header-bg', airline.colors.headerBg);
-      root.style.setProperty('--brand-header-text', airline.colors.headerText);
-      root.style.setProperty('--brand-primary', airline.colors.primary);
-      root.style.setProperty('--brand-accent', airline.colors.accent);
-      root.style.setProperty('--brand-accent-soft', airline.colors.accentSoft);
-      root.style.setProperty('--brand-accent-border', airline.colors.accentBorder);
-      root.style.setProperty('--brand-pill-active-bg', airline.colors.pillActiveBg);
-      root.style.setProperty('--brand-pill-active-text', airline.colors.pillActiveText);
-
-      document.getElementById('airlineCodeBadge').textContent = airline.opsBadge;
-      document.getElementById('airlineThemeLabel').textContent = airline.themeLabel;
-
-      // Apply airline-configurable release terminology across labels
-      const releaseTerm = airline.releaseTerm || 'Release';
-      const releaseTermLower = releaseTerm.toLowerCase();
-      document.getElementById('step3Heading').textContent = `Last Leg Block & ${releaseTerm}`;
-      document.getElementById('releaseRequirementLabel').textContent = `${releaseTerm} Requirement`;
-      document.getElementById('currentTzHelper').textContent = `Select station timezone after ${releaseTermLower}`;
-
-      renderAirlineSelector();
-      populateTripTypes(airline);
+      applyAirline(airline);
+      renderAirlineBar();
+      renderTripType(airline);
       populateReleaseOptions(airline);
       recalculate();
-    }
-
-    function populateTripTypes(airline) {
-      const select = document.getElementById('tripTypeSelect');
-      select.innerHTML = '';
-
-      airline.tripTypes.forEach((trip, idx) => {
-        const opt = document.createElement('option');
-        opt.value = trip.id;
-        opt.textContent = trip.label;
-        if (idx === 0) opt.selected = true;
-        select.appendChild(opt);
-      });
-
-      appState.selectedTripTypeId = airline.tripTypes[0].id;
-      handleTripTypeChange();
     }
 
     function handleTripTypeChange() {
       const airline = AIRLINES[appState.activeAirlineId];
       const select = document.getElementById('tripTypeSelect');
-      appState.selectedTripTypeId = select.value;
-
-      const trip = airline.tripTypes.find(t => t.id === appState.selectedTripTypeId) || airline.tripTypes[0];
-      document.getElementById('activeRuleBadge').textContent = trip.shortBadge;
-      document.getElementById('skdHelperText').textContent = trip.skdOnly
-        ? 'Enter scheduled duty in HH:MM'
-        : `Enter scheduled duty in HH:MM if greater than ${trip.skdThresholdLabel}`;
-
-      const skdContainer = document.getElementById('skdInputContainer');
-      if (trip.needsSkd) {
-        skdContainer.classList.remove('hidden');
-      } else {
-        skdContainer.classList.add('hidden');
-      }
-
-      const footnoteEl = document.getElementById('tripTypeFootnote');
-      if (trip.footnote) {
-        footnoteEl.textContent = trip.footnote;
-        footnoteEl.classList.remove('hidden');
-      } else {
-        footnoteEl.classList.add('hidden');
-      }
-
+      appState = UI.tripTypeTransition(appState, airline, select.value);
+      renderTripType(airline);
       recalculate();
-    }
-
-    function populateReleaseOptions(airline) {
-      const grid = document.getElementById('releaseOptionsGrid');
-      grid.innerHTML = '';
-
-      // Default to first release option (0:15 — Domestic / Standard)
-      if (!airline.releaseOptions.some(d => d.mins === appState.selectedReleaseMins)) {
-        appState.selectedReleaseMins = airline.releaseOptions[0].mins;
-        appState.selectedReleaseShortName = airline.releaseOptions[0].shortName;
-      }
-
-      airline.releaseOptions.forEach(opt => {
-        const isSelected = appState.selectedReleaseMins === opt.mins;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = isSelected
-          ? 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs'
-          : 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition';
-
-        btn.innerHTML = `
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-xs font-extrabold leading-snug ${isSelected ? 'text-slate-950' : 'text-slate-700'}">${opt.label}</span>
-            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border ${isSelected ? 'border-slate-900 bg-slate-900' : 'border-slate-400'}">
-              ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
-            </span>
-          </div>
-          <div class="text-[11px] ${isSelected ? 'text-slate-700 font-medium' : 'text-slate-500'} mt-0.5">${opt.sublabel}</div>
-        `;
-
-        btn.onclick = () => {
-          appState.selectedReleaseMins = opt.mins;
-          appState.selectedReleaseShortName = opt.shortName;
-          populateReleaseOptions(airline);
-          recalculate();
-        };
-
-        grid.appendChild(btn);
-      });
-    }
-
-    function populateTimeZoneSelects() {
-      const originSelect = document.getElementById('originTzSelect');
-      const currentSelect = document.getElementById('currentTzSelect');
-      originSelect.innerHTML = '';
-      currentSelect.innerHTML = '';
-
-      US_TIMEZONES.forEach(tz => {
-        const opt1 = document.createElement('option');
-        opt1.value = tz.offset;
-        opt1.textContent = `${tz.code} (UTC${tz.offset})`;
-        originSelect.appendChild(opt1);
-
-        const opt2 = document.createElement('option');
-        opt2.value = tz.offset;
-        opt2.textContent = `${tz.name} — UTC${tz.offset}`;
-        currentSelect.appendChild(opt2);
-      });
     }
 
     // =========================================================================
     // 5. CORE TIMEOUT & COUNTDOWN CALCULATION ENGINE
     // =========================================================================
-    function recalculate() {
-      const airline = AIRLINES[appState.activeAirlineId];
-      const releaseTerm = airline.releaseTerm || 'Release';
-      const trip = airline.tripTypes.find(t => t.id === appState.selectedTripTypeId) || airline.tripTypes[0];
-
-      const checkinMins = parseClock24Minutes(document.getElementById('checkinInput').value, 0);
-      const skdMins = parseDurationRightToLeft(document.getElementById('skdDutyInput').value);
-      const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
-      const releaseMins = appState.selectedReleaseMins;
-
-      const originOffset = Number(document.getElementById('originTzSelect').value);
-      const currentOffset = Number(document.getElementById('currentTzSelect').value);
-      const originTzObj = getTzByOffset(originOffset);
-      const currentTzObj = getTzByOffset(currentOffset);
+    /**
+     * Duty Calculation Engine Interface.
+     * Pure computation: takes parsed inputs and returns the computed duty limit,
+     * option off point, time zone shift, and remaining time.
+     * Invariants: clock values normalize mod 1440; remaining uses the
+     *   midnight-alignment rule; maxDutyMinutes is the trip-type formula adapter.
+     */
+    function computeDutyClock(input) {
+      const {
+        checkInMinutes,
+        skdMinutes,
+        blockMinutes,
+        releaseMinutes,
+        originOffsetMinutes,
+        currentOffsetMinutes,
+        nowMinutes,
+        maxDutyMinutes
+      } = input;
 
       // 1. Maximum legal duty limit in minutes + 1 minute over
-      const maxExtensionMins = trip.calcMaxMins(skdMins);
+      const maxExtensionMins = maxDutyMinutes(skdMinutes);
       const totalDutyLimitMins = maxExtensionMins + 1;
 
       // 2. Option Off Point in Origin Time Zone:
       //    Check-in + Max Extension + 1 minute over - Last Leg Block - Release
-      const originTimeoutTotalMins = checkinMins + totalDutyLimitMins - blockMins - releaseMins;
-      const originTimeoutFormatted = formatClock24(originTimeoutTotalMins);
+      const originTimeoutTotalMins = checkInMinutes + totalDutyLimitMins - blockMinutes - releaseMinutes;
+      const originTimeout = formatClock24(originTimeoutTotalMins);
 
       // 3. Convert to Current Time Zone
-      const tzShiftHours = currentOffset - originOffset;
-      const tzShiftMins = tzShiftHours * 60;
-      const finalTimeoutTotalMins = originTimeoutTotalMins + tzShiftMins;
-      const finalTimeoutFormatted = formatClock24(finalTimeoutTotalMins);
+      const tzShiftMinutes = (currentOffsetMinutes - originOffsetMinutes) * 60;
+      const finalTimeoutTotalMins = originTimeoutTotalMins + tzShiftMinutes;
+      const finalTimeout = formatClock24(finalTimeoutTotalMins);
 
       // 4. Compare against Current Time (24h) in Current Time Zone
-      const nowClockMins = parseClock24Minutes(
-        document.getElementById('nowTimeInput').value,
-        parseClock24Minutes(getDevice24hTime(), 720)
-      );
-      const checkinInCurrentTzMins = checkinMins + tzShiftMins;
+      const checkinInCurrentTzMins = checkInMinutes + tzShiftMinutes;
 
-      let alignedNowMins = nowClockMins;
+      let alignedNowMins = nowMinutes;
       // Handle duty days crossing midnight when comparing against current 24h clock
       if (alignedNowMins < checkinInCurrentTzMins - 180) {
         alignedNowMins += 1440;
       }
 
       const remainingMins = finalTimeoutTotalMins - alignedNowMins;
+
+      return {
+        maxExtensionMins,
+        totalDutyLimitMins,
+        originTimeoutTotalMins,
+        originTimeout,
+        finalTimeoutTotalMins,
+        finalTimeout,
+        tzShiftMinutes,
+        originTz: getTzByOffset(originOffsetMinutes),
+        currentTz: getTzByOffset(currentOffsetMinutes),
+        checkinInCurrentTzMins,
+        alignedNowMins,
+        remainingMins
+      };
+    }
+
+    function recalculate(state = appState) {
+      const airline = AIRLINES[state.activeAirlineId];
+      const releaseTerm = airline.releaseTerm || 'Release';
+      const trip = airline.tripTypes.find(t => t.id === state.selectedTripTypeId) || airline.tripTypes[0];
+
+      const checkinMins = parseClock24Minutes(document.getElementById('checkinInput').value, 0);
+      const skdMins = parseDurationRightToLeft(document.getElementById('skdDutyInput').value);
+      const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
+      const releaseMins = state.selectedReleaseMins;
+
+      const originOffset = Number(document.getElementById('originTzSelect').value);
+      const currentOffset = Number(document.getElementById('currentTzSelect').value);
+
+      const nowClockMins = parseClock24Minutes(
+        document.getElementById('nowTimeInput').value,
+        parseClock24Minutes(getDevice24hTime(), 720)
+      );
+
+      // The Duty Calculation Engine's Interface takes parsed inputs;
+      // the DOM is the adapter that supplies them.
+      const result = computeDutyClock({
+        checkInMinutes: checkinMins,
+        skdMinutes: skdMins,
+        blockMinutes: blockMins,
+        releaseMinutes: releaseMins,
+        originOffsetMinutes: originOffset,
+        currentOffsetMinutes: currentOffset,
+        nowMinutes: nowClockMins,
+        maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins)
+      });
+
+      const maxExtensionMins = result.maxExtensionMins;
+      const finalTimeoutFormatted = result.finalTimeout;
+      const originTimeoutFormatted = result.originTimeout;
+      const remainingMins = result.remainingMins;
+      const tzShiftMinutes = result.tzShiftMinutes;
+      const tzShiftHours = tzShiftMinutes / 60;
+      const originTzObj = result.originTz;
+      const currentTzObj = result.currentTz;
 
       // Update Primary Boarding Pass Outputs
       document.getElementById('timeoutClockOutput').textContent = finalTimeoutFormatted.clock;
@@ -1043,7 +1256,7 @@
       document.getElementById('mathLimitLabel').textContent = `+ Limit (${trip.shortBadge}):`;
       document.getElementById('mathLimitVal').textContent = `+${formatDurationHMM(maxExtensionMins)}`;
       document.getElementById('mathBlockVal').textContent = `-${formatDurationHHMM(blockMins)}`;
-      document.getElementById('mathReleaseLabel').textContent = `- ${releaseTerm} (${appState.selectedReleaseShortName}):`;
+      document.getElementById('mathReleaseLabel').textContent = `- ${releaseTerm} (${state.selectedReleaseShortName}):`;
       document.getElementById('mathReleaseVal').textContent = `-${formatDurationHHMM(releaseMins)}`;
       document.getElementById('mathOriginTimeout').textContent = `${originTimeoutFormatted.clock} ${originTzObj.code}`;
 
@@ -1116,6 +1329,15 @@
           recalculate();
         }
       }, 15000);
+
+      // Wire the LIVE and math-drawer buttons (HTML seam into the Modules)
+      document.getElementById('syncLiveBtn').addEventListener('click', syncNowToLiveClock);
+      document.getElementById('toggleMathBtn').addEventListener('click', toggleMathDrawer);
+
+      // Wire select changes (HTML no longer carries inline onchange handlers)
+      document.getElementById('tripTypeSelect').addEventListener('change', handleTripTypeChange);
+      document.getElementById('originTzSelect').addEventListener('change', recalculate);
+      document.getElementById('currentTzSelect').addEventListener('change', recalculate);
 
       // Initialize default airline ("Dorito")
       selectAirline('dorito');
