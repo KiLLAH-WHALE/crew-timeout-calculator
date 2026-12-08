@@ -69,6 +69,157 @@
     .math-drawer {
       transition: max-height 0.25s ease, opacity 0.2s ease;
     }
+
+    /* Dark mode overrides */
+    [data-theme="dark"] {
+      --bg-primary: #0B1220;
+      --bg-secondary: #111827;
+      --bg-tertiary: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --border-color: #374151;
+      --input-bg: #1F2937;
+      --input-border: #4B5563;
+      --shadow-color: rgba(0, 0, 0, 0.4);
+    }
+
+    [data-theme="dark"] body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+    }
+
+    [data-theme="dark"] .brand-header {
+      box-shadow: 0 4px 6px -1px var(--shadow-color);
+    }
+
+    [data-theme="dark"] section.bg-white,
+    [data-theme="dark"] .bg-white {
+      background-color: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    [data-theme="dark"] .bg-slate-50 {
+      background-color: var(--bg-tertiary);
+    }
+
+    [data-theme="dark"] .bg-slate-100 {
+      background-color: var(--bg-tertiary);
+    }
+
+    [data-theme="dark"] .text-slate-900,
+    [data-theme="dark"] .text-slate-800 {
+      color: var(--text-primary);
+    }
+
+    [data-theme="dark"] .text-slate-700,
+    [data-theme="dark"] .text-slate-600 {
+      color: var(--text-secondary);
+    }
+
+    [data-theme="dark"] .text-slate-500,
+    [data-theme="dark"] .text-slate-400 {
+      color: var(--text-muted);
+    }
+
+    [data-theme="dark"] .border-slate-200,
+    [data-theme="dark"] .border-slate-300 {
+      border-color: var(--border-color);
+    }
+
+    [data-theme="dark"] input.bg-slate-50,
+    [data-theme="dark"] select.bg-slate-50 {
+      background-color: var(--input-bg);
+      border-color: var(--input-border);
+      color: var(--text-primary);
+    }
+
+    [data-theme="dark"] input:focus,
+    [data-theme="dark"] select:focus {
+      border-color: var(--brand-accent);
+    }
+
+    [data-theme="dark"] .bg-black\/25 {
+      background-color: rgba(0, 0, 0, 0.3);
+    }
+
+    [data-theme="dark"] .bg-black\/30 {
+      background-color: rgba(0, 0, 0, 0.4);
+    }
+
+    [data-theme="dark"] .text-white\/10 {
+      color: rgba(255, 255, 255, 0.1);
+    }
+
+    [data-theme="dark"] .text-white\/15 {
+      color: rgba(255, 255, 255, 0.15);
+    }
+
+    [data-theme="dark"] .hover\:bg-white\/25:hover {
+      background-color: rgba(255, 255, 255, 0.15);
+    }
+
+    [data-theme="dark"] .hover\:bg-slate-100:hover {
+      background-color: var(--bg-tertiary);
+    }
+
+    [data-theme="dark"] .shadow-sm,
+    [data-theme="dark"] .shadow-md {
+      box-shadow: 0 1px 3px 0 var(--shadow-color), 0 1px 2px -1px var(--shadow-color);
+    }
+
+    [data-theme="dark"] .brand-soft-card {
+      background-color: var(--brand-accent-soft);
+      border-color: var(--brand-accent-border);
+    }
+
+    [data-theme="dark"] #mathDrawer {
+      background-color: var(--bg-tertiary);
+      border-color: var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    [data-theme="dark"] .bg-slate-200\/90 {
+      background-color: rgba(55, 65, 81, 0.9);
+    }
+
+    [data-theme="dark"] .bg-amber-100 {
+      background-color: rgba(217, 119, 6, 0.2);
+    }
+
+    [data-theme="dark"] .text-amber-900 {
+      color: #FCD34D;
+    }
+
+    [data-theme="dark"] .border-amber-300 {
+      border-color: #D97706;
+    }
+
+    [data-theme="dark"] .bg-rose-600 {
+      background-color: #DC2626;
+    }
+
+    [data-theme="dark"] .bg-emerald-600 {
+      background-color: #059669;
+    }
+
+    /* Focus visible styles for accessibility */
+    *:focus-visible {
+      outline: 2px solid var(--brand-accent);
+      outline-offset: 2px;
+    }
+
+    /* Reduced motion support */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased selection:bg-slate-900 selection:text-white">
@@ -97,6 +248,9 @@
             <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
             <button type="button" id="syncLiveBtn" title="Live clock synced. Auto-updates every 15s. Click to manually resync." class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition">
               LIVE
+            </button>
+            <button type="button" id="themeToggleBtn" title="Toggle dark mode" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/10 hover:bg-white/20 text-white transition" aria-label="Toggle dark/light mode">
+              <span id="themeToggleIcon">🌙</span>
             </button>
           </div>
           <input
@@ -166,6 +320,7 @@
             value=""
             inputmode="numeric"
             placeholder="00:00"
+            aria-describedby="skdHelperText"
             class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-right font-mono text-sm font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
           />
         </div>
@@ -234,7 +389,7 @@
         <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
           <div>
             <label for="lastBlockInput" class="block text-xs font-bold text-slate-800">Last Leg Block Time</label>
-            <span class="text-[11px] text-slate-500">Scheduled or updated block (H:MM)</span>
+            <span id="lastBlockHelperText" class="text-[11px] text-slate-500">Scheduled or updated block (H:MM)</span>
             <span id="blockCapWarning" class="hidden text-[11px] text-amber-600 font-medium"></span>
           </div>
           <input
@@ -243,6 +398,7 @@
             value=""
             inputmode="numeric"
             placeholder="00:00"
+            aria-describedby="lastBlockHelperText"
             class="w-24 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 tabular-nums"
           />
         </div>
@@ -275,6 +431,7 @@
         <div class="relative">
           <select
             id="currentTzSelect"
+            aria-describedby="currentTzHelper"
             class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-9 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
           >
             <!-- Populated via JS -->
@@ -343,6 +500,7 @@
             type="button"
             id="toggleMathBtn"
             aria-expanded="false"
+            aria-controls="mathDrawer"
             class="w-full flex items-center justify-between text-xs font-bold text-slate-700 hover:text-slate-950 py-1 transition"
           >
             <span class="flex items-center gap-1.5">
@@ -404,6 +562,46 @@
   </div>
 
   <script>
+    // Polyfill URLSearchParams for test environment (Node vm)
+    if (typeof URLSearchParams === 'undefined') {
+      globalThis.URLSearchParams = class URLSearchParams {
+        constructor(init = '') {
+          this.params = new Map();
+          if (typeof init === 'string') {
+            const str = init.startsWith('?') ? init.slice(1) : init;
+            str.split('&').forEach(pair => {
+              if (pair) {
+                const [k, v] = pair.split('=');
+                this.params.set(decodeURIComponent(k), decodeURIComponent(v || ''));
+              }
+            });
+          }
+        }
+        get(key) { return this.params.get(key) || null; }
+        set(key, value) { this.params.set(key, String(value)); }
+        has(key) { return this.params.has(key); }
+        delete(key) { this.params.delete(key); }
+        toString() { return [...this.params.entries()].map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&'); }
+        *[Symbol.iterator]() { yield* this.params.entries(); }
+      };
+    }
+
+    // Polyfill history.replaceState for test environment
+    if (typeof history === 'undefined' || typeof history.replaceState === 'undefined') {
+      globalThis.history = { replaceState: () => {} };
+    }
+
+    // Polyfill window.location for test environment (extend existing window)
+    if (typeof window !== 'undefined' && typeof window.location === 'undefined') {
+      window.location = { search: '', pathname: '/', href: '' };
+    } else if (typeof window === 'undefined') {
+      globalThis.window = {
+        location: { search: '', pathname: '/', href: '' },
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      };
+    }
+
     // =========================================================================
     // 1. MODULAR MULTI-AIRLINE CONFIGURATION
     //    Add new airlines here in the future with custom themes, trip types,
@@ -812,7 +1010,7 @@
      * Attaches live right-to-left HH:MM formatting as you type + zero-padded HH:MM on blur
      * for 24-hour clock inputs (Check-In & Current Time).
      */
-    function attach24hClockBehavior(inputEl, { defaultFormatted = '00:00', allowEmpty = false, onManualEdit = null } = {}) {
+    function attach24hClockBehavior(inputEl, { defaultFormatted = '00:00', allowEmpty = false, onManualEdit = null, onBlur = null } = {}) {
       bindLiveHHMMInput(inputEl, {
         onEdit: onManualEdit,
         onBlurFormat: (el) => {
@@ -821,6 +1019,7 @@
             defaultFormatted,
             allowEmpty
           });
+          if (onBlur) onBlur();
         }
       });
     }
@@ -829,10 +1028,11 @@
      * Attaches live right-to-left HH:MM formatting as you type + zero-padded HH:MM on blur
      * for duration inputs (Scheduled Duty Day SKD & Last Leg Block Time).
      */
-    function attachDurationRTLBehavior(inputEl) {
+    function attachDurationRTLBehavior(inputEl, { onBlur = null } = {}) {
       bindLiveHHMMInput(inputEl, {
         onBlurFormat: (el) => {
           el.value = Entry.normalizeBlurValue(el.value, { kind: 'duration' });
+          if (onBlur) onBlur();
         }
       });
     }
@@ -1298,6 +1498,172 @@
     // Explicit namespace: wiring and tests reach the pure UI API without collisions.
     globalThis.UI = UI;
 
+    // =========================================================================
+    // SHARE — URL state encoding/decoding (pure)
+    // =========================================================================
+    const Share = (() => {
+      /**
+       * Encode the current scenario into URL search params.
+       * @param {object} state - Current appState
+       * @param {object} airlines - AIRLINES config
+       * @returns {URLSearchParams}
+       */
+      function encodeShareState(state, airlines) {
+        const airline = airlines[state.activeAirlineId];
+        if (!airline) return new URLSearchParams();
+
+        const params = new URLSearchParams();
+        params.set('airline', state.activeAirlineId);
+        params.set('trip', state.selectedTripTypeId);
+        params.set('release', String(state.selectedReleaseMins));
+
+        // These will be set by the wiring from DOM inputs
+        const checkinEl = document.getElementById('checkinInput');
+        const skdEl = document.getElementById('skdDutyInput');
+        const blockEl = document.getElementById('lastBlockInput');
+        const originEl = document.getElementById('originTzSelect');
+        const currentEl = document.getElementById('currentTzSelect');
+
+        if (checkinEl?.value) params.set('checkin', checkinEl.value);
+        if (skdEl?.value) params.set('skd', skdEl.value);
+        if (blockEl?.value) params.set('block', blockEl.value);
+        if (originEl?.value) params.set('origin', originEl.value);
+        if (currentEl?.value) params.set('current', currentEl.value);
+
+        return params;
+      }
+
+      /**
+       * Decode URL search params into a scenario object.
+       * Invalid/unknown values fall back to defaults.
+       * @param {URLSearchParams} params
+       * @param {object} airlines - AIRLINES config
+       * @returns {object} scenario { airlineId, tripTypeId, releaseMins, checkin, skd, block, origin, current }
+       */
+      function decodeShareState(params, airlines) {
+        // Airline
+        let airlineId = params.get('airline') || 'dorito';
+        if (!airlines[airlineId]) airlineId = 'dorito';
+        const airline = airlines[airlineId];
+
+        // Trip type
+        let tripTypeId = params.get('trip') || airline.tripTypes[0].id;
+        if (!airline.tripTypes.some(t => t.id === tripTypeId)) {
+          tripTypeId = airline.tripTypes[0].id;
+        }
+
+        // Release
+        let releaseMins = Number(params.get('release')) || airline.releaseOptions[0].mins;
+        if (!airline.releaseOptions.some(o => o.mins === releaseMins)) {
+          releaseMins = airline.releaseOptions[0].mins;
+        }
+
+        // Time zones - validate against known US_TIMEZONES (by IANA or legacy offset)
+        const knownTzValues = US_TIMEZONES.map(tz => tz.iana).concat(US_TIMEZONES.map(tz => String(tz.offset)));
+        let origin = params.get('origin') || US_TIMEZONES[0].iana;
+        if (!knownTzValues.includes(origin)) origin = US_TIMEZONES[0].iana;
+
+        let current = params.get('current') || US_TIMEZONES[0].iana;
+        if (!knownTzValues.includes(current)) current = US_TIMEZONES[0].iana;
+
+        return {
+          airlineId,
+          tripTypeId,
+          releaseMins,
+          checkin: params.get('checkin') || '',
+          skd: params.get('skd') || '',
+          block: params.get('block') || '',
+          origin,
+          current
+        };
+      }
+
+      return { encodeShareState, decodeShareState };
+    })();
+
+    globalThis.Share = Share;
+
+    // =========================================================================
+    // THEME — Dark mode resolution & palette mapping (pure)
+    // =========================================================================
+    const Theme = (() => {
+      /**
+       * Resolve the effective theme mode.
+       * Precedence: manual override (localStorage) > stored preference > prefers-color-scheme.
+       * @returns {'light' | 'dark'}
+       */
+      function resolveMode() {
+        // Check manual override first (set by user toggle)
+        if (typeof localStorage !== 'undefined') {
+          const manual = localStorage.getItem('themeMode');
+          if (manual === 'light' || manual === 'dark') return manual;
+        }
+        // Check system preference
+        if (typeof window !== 'undefined' && window.matchMedia) {
+          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        return 'light';
+      }
+
+      /**
+       * Get the CSS custom property values for an airline in a given mode.
+       * @param {object} airline - Airline config from AIRLINES
+       * @param {'light' | 'dark'} mode
+       * @returns {object} CSS property values
+       */
+      function paletteFor(airline, mode) {
+        const c = airline.colors;
+        // Dark mode overrides - explicit values per airline
+        const darkOverrides = {
+          // Base dark backgrounds
+          '--brand-header-bg': mode === 'dark' ? '#0B1220' : c.headerBg,
+          '--brand-header-text': mode === 'dark' ? '#F8FAFC' : c.headerText,
+          '--brand-primary': mode === 'dark' ? '#1E2A4A' : c.primary,
+          '--brand-accent': c.accent, // Keep brand accent
+          '--brand-accent-soft': mode === 'dark' ? 'rgba(192, 25, 51, 0.15)' : c.accentSoft,
+          '--brand-accent-border': mode === 'dark' ? 'rgba(192, 25, 51, 0.4)' : c.accentBorder,
+          '--brand-pill-active-bg': c.pillActiveBg,
+          '--brand-pill-active-text': c.pillActiveText,
+        };
+
+        // Light mode uses airline config directly
+        if (mode === 'light') {
+          return {
+            '--brand-header-bg': c.headerBg,
+            '--brand-header-text': c.headerText,
+            '--brand-primary': c.primary,
+            '--brand-accent': c.accent,
+            '--brand-accent-soft': c.accentSoft,
+            '--brand-accent-border': c.accentBorder,
+            '--brand-pill-active-bg': c.pillActiveBg,
+            '--brand-pill-active-text': c.pillActiveText,
+          };
+        }
+
+        return darkOverrides;
+      }
+
+      /**
+       * Apply theme mode to document root and update airline palette.
+       * @param {'light' | 'dark'} mode
+       * @param {object} airline - Current airline config
+       */
+      function applyMode(mode, airline) {
+        if (typeof document !== 'undefined') {
+          document.documentElement.setAttribute('data-theme', mode);
+          const palette = paletteFor(airline, mode);
+          const root = document.documentElement;
+          Object.entries(palette).forEach(([prop, value]) => {
+            root.style.setProperty(prop, value);
+          });
+        }
+      }
+
+      return { resolveMode, paletteFor, applyMode };
+    })();
+
+    globalThis.Theme = Theme;
+
     // --- Thin wiring: appState is the single source of truth -------------------
     function applyAirline(airline) {
       const colors = airline.colors;
@@ -1364,6 +1730,7 @@
           appState = UI.releaseTransition(appState, airline, releaseMins);
           populateReleaseOptions(airline);
           recalculate();
+          updateShareUrl();
         } }
       );
     }
@@ -1388,6 +1755,11 @@
       renderTripType(airline);
       populateReleaseOptions(airline);
       recalculate();
+      updateShareUrl();
+
+      // Re-apply theme for the new airline
+      const currentMode = document.documentElement.getAttribute('data-theme') || 'light';
+      Theme.applyMode(currentMode, airline);
     }
 
     function handleTripTypeChange() {
@@ -1396,6 +1768,7 @@
       appState = UI.tripTypeTransition(appState, airline, select.value);
       renderTripType(airline);
       recalculate();
+      updateShareUrl();
     }
 
     // =========================================================================
@@ -1668,16 +2041,72 @@
     // 7. INITIALIZATION
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
+      // --- Dark mode: initialize theme ---
+      const initialMode = Theme.resolveMode();
+      const initialAirline = AIRLINES[appState.activeAirlineId] || AIRLINES.dorito;
+      Theme.applyMode(initialMode, initialAirline);
+
+      // Listen for system theme changes
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+          // Only auto-switch if user hasn't set a manual override
+          if (typeof localStorage !== 'undefined' && !localStorage.getItem('themeMode')) {
+            const mode = e.matches ? 'dark' : 'light';
+            const currentAirline = AIRLINES[appState.activeAirlineId] || AIRLINES.dorito;
+            Theme.applyMode(mode, currentAirline);
+          }
+        });
+      }
+
+      // --- URL state sharing: initialize from query string ---
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.toString()) {
+        const scenario = Share.decodeShareState(urlParams, AIRLINES);
+
+        // Apply airline first (must happen before trip type)
+        selectAirline(scenario.airlineId);
+
+        // Apply trip type
+        const tripSelect = document.getElementById('tripTypeSelect');
+        tripSelect.value = scenario.tripTypeId;
+        handleTripTypeChange();
+
+        // Apply release
+        const airline = AIRLINES[scenario.airlineId];
+        const releaseOption = airline.releaseOptions.find(o => o.mins === scenario.releaseMins);
+        if (releaseOption) {
+          appState.selectedReleaseMins = releaseOption.mins;
+          appState.selectedReleaseShortName = releaseOption.shortName;
+          populateReleaseOptions(airline);
+        }
+
+        // Apply time zones
+        document.getElementById('originTzSelect').value = scenario.origin;
+        document.getElementById('currentTzSelect').value = scenario.current;
+
+        // Apply input values (Check-In, SKD, Block)
+        if (scenario.checkin) {
+          document.getElementById('checkinInput').value = scenario.checkin;
+        }
+        if (scenario.skd) {
+          document.getElementById('skdDutyInput').value = scenario.skd;
+        }
+        if (scenario.block) {
+          document.getElementById('lastBlockInput').value = scenario.block;
+        }
+      }
+
       populateTimeZoneSelects();
       // Attach strict 24-hour clock formatting to Check-In (with 00:00 placeholder & HH:MM normalization)
       attach24hClockBehavior(document.getElementById('checkinInput'), {
         defaultFormatted: '00:00',
-        allowEmpty: true
+        allowEmpty: true,
+        onBlur: updateShareUrl
       });
 
       // Attach right-to-left duration parsing/formatting (130 -> 1:30) with greyed-out 00:00 placeholder
-      attachDurationRTLBehavior(document.getElementById('skdDutyInput'));
-      attachDurationRTLBehavior(document.getElementById('lastBlockInput'));
+      attachDurationRTLBehavior(document.getElementById('skdDutyInput'), { onBlur: updateShareUrl });
+      attachDurationRTLBehavior(document.getElementById('lastBlockInput'), { onBlur: updateShareUrl });
 
       attach24hClockBehavior(document.getElementById('nowTimeInput'), {
         defaultFormatted: getDevice24hTime(),
@@ -1697,20 +2126,58 @@
           document.getElementById('nowTimeInput').value = getDevice24hTime();
           recalculate();
         }
-      }, 15000);
+      }, 1000);
 
       // Wire the LIVE and math-drawer buttons (HTML seam into the Modules)
       document.getElementById('syncLiveBtn').addEventListener('click', syncNowToLiveClock);
       document.getElementById('toggleMathBtn').addEventListener('click', toggleMathDrawer);
 
+      // Wire theme toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const currentMode = document.documentElement.getAttribute('data-theme') || 'light';
+        const newMode = currentMode === 'dark' ? 'light' : 'dark';
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('themeMode', newMode);
+        }
+        const currentAirline = AIRLINES[appState.activeAirlineId] || AIRLINES.dorito;
+        Theme.applyMode(newMode, currentAirline);
+        const icon = document.getElementById('themeToggleIcon');
+        if (icon) icon.textContent = newMode === 'dark' ? '☀️' : '🌙';
+      });
+
+      // Set initial theme toggle icon
+      const currentThemeMode = document.documentElement.getAttribute('data-theme') || 'light';
+      const icon = document.getElementById('themeToggleIcon');
+      if (icon) icon.textContent = currentThemeMode === 'dark' ? '☀️' : '🌙';
+
       // Wire select changes (HTML no longer carries inline onchange handlers)
       document.getElementById('tripTypeSelect').addEventListener('change', handleTripTypeChange);
-      document.getElementById('originTzSelect').addEventListener('change', recalculate);
-      document.getElementById('currentTzSelect').addEventListener('change', recalculate);
+      document.getElementById('originTzSelect').addEventListener('change', () => {
+        recalculate();
+        updateShareUrl();
+      });
+      document.getElementById('currentTzSelect').addEventListener('change', () => {
+        recalculate();
+        updateShareUrl();
+      });
 
-      // Initialize default airline ("Dorito")
-      selectAirline('dorito');
+      // Initialize default airline ("Dorito") - only if not already set from URL
+      if (!urlParams.toString()) {
+        selectAirline('dorito');
+      }
+
+      // Initial URL update
+      updateShareUrl();
     });
+
+    /**
+     * Update the browser URL with the current scenario (no history entry).
+     */
+    function updateShareUrl() {
+      const params = Share.encodeShareState(appState, AIRLINES);
+      const newUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+      history.replaceState(null, '', newUrl);
+    }
   </script>
 </body>
 </html>
