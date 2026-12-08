@@ -452,3 +452,224 @@ test('UI view models: airline bar, trip type, release, and time zone projections
   assert.strictEqual(zones.origin[0].textContent, 'EST (UTC-5)');
   assert.strictEqual(zones.current[5].textContent, 'Hawaii (HST) — UTC-10');
 });
+function receiptResult(overrides = {}) {
+  return {
+    maxExtensionMins: 900,
+    originTimeout: { clock: '22:16', dayOffset: 0 },
+    finalTimeout: { clock: '19:16', dayOffset: 0 },
+    tzShiftMinutes: -180,
+    originTz: { code: 'EST' },
+    currentTz: { code: 'PST' },
+    remainingMins: 156,
+    ...overrides
+  };
+}
+
+const receiptContext = {
+  checkinMinutes: 450,
+  blockMinutes: 0,
+  releaseMinutes: 15,
+  tripShortBadge: 'Max 15:00 or SKD+2:00',
+  releaseTerm: 'Release',
+  selectedReleaseShortName: 'Domestic'
+};
+
+const GREEN_STATUS = {
+  tier: 'green',
+  headerText: 'TIME REMAINING',
+  bannerClassName: 'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+  bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
+  dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
+  dotStyle: { backgroundColor: '' },
+  pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+  pillStyle: { backgroundColor: '', color: '' }
+};
+
+const YELLOW_STATUS = {
+  tier: 'yellow',
+  headerText: 'CAUTION // TIME REMAINING',
+  bannerClassName: 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200',
+  bannerStyle: { backgroundColor: '#FFFBEB', borderColor: '#F59E0B', color: '#92400E' },
+  dotClassName: 'w-2.5 h-2.5 rounded-full animate-pulse',
+  dotStyle: { backgroundColor: '#D97706' },
+  pillClassName: 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs',
+  pillStyle: { backgroundColor: '#F59E0B', color: '#FFFFFF' }
+};
+
+const RED_STATUS = {
+  tier: 'red',
+  headerText: 'OVER MAX // DUTY EXCEEDED',
+  bannerClassName: 'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+  bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
+  dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
+  dotStyle: { backgroundColor: '' },
+  pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+  pillStyle: { backgroundColor: '', color: '' }
+};
+
+test('receipt view: primary outputs and exact audit lines', () => {
+  const { sandbox } = loadApp();
+  const view = sandbox.UI.receiptView(receiptResult(), receiptContext);
+
+  assert.strictEqual(view.primary.timeoutClock, '19:16');
+  assert.strictEqual(view.primary.timeoutTz, 'PST');
+  assert.strictEqual(view.primary.appliedLimitSummary, 'Max: 15:00');
+  assert.deepStrictEqual(plain(view.receipt), {
+    checkin: '07:30 EST',
+    limitLabel: '+ Limit (Max 15:00 or SKD+2:00):',
+    limitValue: '+15:00',
+    blockValue: '-00:00',
+    releaseLabel: '- Release (Domestic):',
+    releaseValue: '-00:15',
+    originTimeout: '22:16 EST',
+    tzShift: '-3h (EST → PST)',
+    finalTimeout: '19:16 PST'
+  });
+});
+
+test('receipt view: status tier boundaries and exact presentation tokens', () => {
+  const { sandbox } = loadApp();
+  const UI = sandbox.UI;
+  const cases = [
+    { remainingMins: 31, pillText: 'T-0:31', status: GREEN_STATUS },
+    { remainingMins: 30, pillText: 'T-00:30', status: YELLOW_STATUS },
+    { remainingMins: 1, pillText: 'T-00:01', status: YELLOW_STATUS },
+    { remainingMins: 0, pillText: '0:00 OVER MAX', status: RED_STATUS },
+    { remainingMins: -34, pillText: '0:34 OVER MAX', status: RED_STATUS }
+  ];
+
+  for (const testCase of cases) {
+    const view = UI.receiptView(receiptResult({ remainingMins: testCase.remainingMins }), receiptContext);
+    assert.strictEqual(view.status.tier, testCase.status.tier);
+    assert.strictEqual(view.status.headerText, testCase.status.headerText);
+    assert.strictEqual(view.status.pillText, testCase.pillText);
+    assert.strictEqual(view.status.bannerClassName, testCase.status.bannerClassName);
+    assert.deepStrictEqual(plain(view.status.bannerStyle), testCase.status.bannerStyle);
+    assert.strictEqual(view.status.dotClassName, testCase.status.dotClassName);
+    assert.deepStrictEqual(plain(view.status.dotStyle), testCase.status.dotStyle);
+    assert.strictEqual(view.status.pillClassName, testCase.status.pillClassName);
+    assert.deepStrictEqual(plain(view.status.pillStyle), testCase.status.pillStyle);
+  }
+});
+
+test('receipt view: day rollover badge text and exact class tokens', () => {
+  const { sandbox } = loadApp();
+  const UI = sandbox.UI;
+  const cases = [
+    { dayOffset: 0, text: 'Same Duty Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200' },
+    { dayOffset: 1, text: '+1d Next Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300' },
+    { dayOffset: -1, text: '-1d Prev Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200' }
+  ];
+
+  for (const testCase of cases) {
+    const view = UI.receiptView(
+      receiptResult({ finalTimeout: { clock: '12:46', dayOffset: testCase.dayOffset } }),
+      receiptContext
+    );
+    assert.strictEqual(view.dayRolloverBadge.text, testCase.text);
+    assert.strictEqual(view.dayRolloverBadge.className, testCase.className);
+  }
+});
+
+test('receipt view: time zone shift badge', () => {
+  const { sandbox } = loadApp();
+  const UI = sandbox.UI;
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 0 }), receiptContext).tzShiftBadge.text, 'Same TZ (0h)');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -180 }), receiptContext).tzShiftBadge.text, '-3h behind');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 120 }), receiptContext).tzShiftBadge.text, '+2h ahead');
+  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -30 }), receiptContext).tzShiftBadge.text, '-0.5h behind');
+});
+
+test('receipt view: pure and deterministic', () => {
+  const { sandbox } = loadApp();
+  const result = receiptResult();
+  const snapshot = plain(result);
+  const first = sandbox.UI.receiptView(result, receiptContext);
+  const second = sandbox.UI.receiptView(result, receiptContext);
+
+  assert.deepStrictEqual(plain(first), plain(second));
+  assert.deepStrictEqual(plain(result), snapshot);
+});
+
+test('adapter recalculate: receipt/status view-model writes exact classes and audit lines', () => {
+  const { sandbox, els } = loadApp();
+  const T = sandbox;
+  const state = {
+    activeAirlineId: 'dorito',
+    selectedTripTypeId: 'single_day',
+    selectedReleaseMins: 15,
+    selectedReleaseShortName: 'Domestic'
+  };
+
+  const setInputs = values => {
+    for (const [id, value] of Object.entries(values)) {
+      if (!els[id]) els[id] = new FakeElement(SELECT_IDS.has(id) ? 'select' : 'div', id);
+      els[id].value = value;
+    }
+  };
+
+  setInputs({
+    checkinInput: '07:30', skdDutyInput: '', lastBlockInput: '',
+    originTzSelect: '-5', currentTzSelect: '-8', nowTimeInput: '16:40'
+  });
+  T.recalculate(state);
+  assert.strictEqual(els.timeoutClockOutput.textContent, '19:16');
+  assert.strictEqual(els.timeoutTzOutput.textContent, 'PST');
+  assert.strictEqual(els.appliedLimitSummary.textContent, 'Max: 15:00');
+  assert.strictEqual(els.statusBanner.className, GREEN_STATUS.bannerClassName);
+  assert.strictEqual(els.statusBanner.style.backgroundColor, '');
+  assert.strictEqual(els.statusDot.className, GREEN_STATUS.dotClassName);
+  assert.strictEqual(els.statusDot.style.backgroundColor, '');
+  assert.strictEqual(els.statusHeaderText.textContent, 'TIME REMAINING');
+  assert.strictEqual(els.statusCountdownPill.className, GREEN_STATUS.pillClassName);
+  assert.strictEqual(els.statusCountdownPill.textContent, 'T-2:36');
+  assert.strictEqual(els.dayRolloverBadge.textContent, 'Same Duty Day');
+  assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200');
+  assert.strictEqual(els.tzShiftBadge.textContent, '-3h behind');
+  assert.strictEqual(els.mathCheckin.textContent, '07:30 EST');
+  assert.strictEqual(els.mathLimitLabel.textContent, '+ Limit (Max 15:00 or SKD+2:00):');
+  assert.strictEqual(els.mathLimitVal.textContent, '+15:00');
+  assert.strictEqual(els.mathBlockVal.textContent, '-00:00');
+  assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Domestic):');
+  assert.strictEqual(els.mathReleaseVal.textContent, '-00:15');
+  assert.strictEqual(els.mathOriginTimeout.textContent, '22:16 EST');
+  assert.strictEqual(els.mathTzShift.textContent, '-3h (EST → PST)');
+  assert.strictEqual(els.mathFinalTimeout.textContent, '19:16 PST');
+
+  setInputs({ nowTimeInput: '19:10' });
+  T.recalculate(state);
+  assert.strictEqual(els.statusBanner.className, YELLOW_STATUS.bannerClassName);
+  assert.strictEqual(els.statusBanner.style.backgroundColor, '#FFFBEB');
+  assert.strictEqual(els.statusBanner.style.borderColor, '#F59E0B');
+  assert.strictEqual(els.statusBanner.style.color, '#92400E');
+  assert.strictEqual(els.statusDot.className, YELLOW_STATUS.dotClassName);
+  assert.strictEqual(els.statusDot.style.backgroundColor, '#D97706');
+  assert.strictEqual(els.statusHeaderText.textContent, 'CAUTION // TIME REMAINING');
+  assert.strictEqual(els.statusCountdownPill.className, YELLOW_STATUS.pillClassName);
+  assert.strictEqual(els.statusCountdownPill.style.backgroundColor, '#F59E0B');
+  assert.strictEqual(els.statusCountdownPill.style.color, '#FFFFFF');
+  assert.strictEqual(els.statusCountdownPill.textContent, 'T-00:06');
+
+  setInputs({ nowTimeInput: '19:20' });
+  T.recalculate(state);
+  assert.strictEqual(els.statusBanner.className, RED_STATUS.bannerClassName);
+  assert.strictEqual(els.statusBanner.style.backgroundColor, '');
+  assert.strictEqual(els.statusDot.className, RED_STATUS.dotClassName);
+  assert.strictEqual(els.statusDot.style.backgroundColor, '');
+  assert.strictEqual(els.statusHeaderText.textContent, 'OVER MAX // DUTY EXCEEDED');
+  assert.strictEqual(els.statusCountdownPill.className, RED_STATUS.pillClassName);
+  assert.strictEqual(els.statusCountdownPill.style.backgroundColor, '');
+  assert.strictEqual(els.statusCountdownPill.style.color, '');
+  assert.strictEqual(els.statusCountdownPill.textContent, '0:04 OVER MAX');
+
+  setInputs({
+    checkinInput: '22:00', nowTimeInput: '01:00',
+    originTzSelect: '-5', currentTzSelect: '-5'
+  });
+  T.recalculate(state);
+  assert.strictEqual(els.timeoutClockOutput.textContent, '12:46');
+  assert.strictEqual(els.dayRolloverBadge.textContent, '+1d Next Day');
+  assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300');
+  assert.strictEqual(els.mathOriginTimeout.textContent, '12:46 EST');
+  assert.strictEqual(els.mathFinalTimeout.textContent, '12:46 EST');
+});

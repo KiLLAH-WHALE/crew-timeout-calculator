@@ -885,6 +885,117 @@
         };
       }
 
+      // --- Receipt / status view model -----------------------------------------
+      function rolloverBadgeView(finalTimeout) {
+        if (finalTimeout.dayOffset > 0) {
+          return {
+            text: `+${finalTimeout.dayOffset}d Next Day`,
+            className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300'
+          };
+        }
+        if (finalTimeout.dayOffset < 0) {
+          return {
+            text: `${finalTimeout.dayOffset}d Prev Day`,
+            className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200'
+          };
+        }
+        return {
+          text: 'Same Duty Day',
+          className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200'
+        };
+      }
+
+      function tzShiftBadgeView(tzShiftMinutes) {
+        const hours = tzShiftMinutes / 60;
+        if (hours === 0) return { text: 'Same TZ (0h)' };
+        const sign = hours > 0 ? `+${hours}h` : `${hours}h`;
+        const direction = hours > 0 ? 'ahead' : 'behind';
+        return { text: `${sign} ${direction}` };
+      }
+
+      function statusView(remainingMins) {
+        if (remainingMins <= 0) {
+          const overMins = Math.abs(remainingMins);
+          return {
+            tier: 'red',
+            bannerClassName: 'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+            bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
+            dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
+            dotStyle: { backgroundColor: '' },
+            headerText: 'OVER MAX // DUTY EXCEEDED',
+            pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+            pillStyle: { backgroundColor: '', color: '' },
+            pillText: `${formatDurationHMM(overMins)} OVER MAX`
+          };
+        }
+
+        if (remainingMins <= 30) {
+          return {
+            tier: 'yellow',
+            bannerClassName: 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200',
+            bannerStyle: { backgroundColor: '#FFFBEB', borderColor: '#F59E0B', color: '#92400E' },
+            dotClassName: 'w-2.5 h-2.5 rounded-full animate-pulse',
+            dotStyle: { backgroundColor: '#D97706' },
+            headerText: 'CAUTION // TIME REMAINING',
+            pillClassName: 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs',
+            pillStyle: { backgroundColor: '#F59E0B', color: '#FFFFFF' },
+            pillText: `T-00:${String(remainingMins).padStart(2, '0')}`
+          };
+        }
+
+        return {
+          tier: 'green',
+          bannerClassName: 'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+          bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
+          dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
+          dotStyle: { backgroundColor: '' },
+          headerText: 'TIME REMAINING',
+          pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+          pillStyle: { backgroundColor: '', color: '' },
+          pillText: `T-${formatDurationHMM(remainingMins)}`
+        };
+      }
+
+      function receiptView(result, context) {
+        const {
+          checkinMinutes,
+          blockMinutes,
+          releaseMinutes,
+          tripShortBadge,
+          releaseTerm,
+          selectedReleaseShortName
+        } = context;
+
+        const originTz = result.originTz;
+        const currentTz = result.currentTz;
+        const tzShiftHours = result.tzShiftMinutes / 60;
+        const shiftText = tzShiftHours === 0
+          ? '0h'
+          : (tzShiftHours > 0 ? `+${tzShiftHours}h` : `${tzShiftHours}h`);
+
+        return {
+          primary: {
+            timeoutClock: result.finalTimeout.clock,
+            timeoutTz: currentTz.code,
+            appliedLimitSummary: `Max: ${formatDurationHMM(result.maxExtensionMins)}`
+          },
+          dayRolloverBadge: rolloverBadgeView(result.finalTimeout),
+          tzShiftBadge: tzShiftBadgeView(result.tzShiftMinutes),
+          status: statusView(result.remainingMins),
+          receipt: {
+            checkin: `${formatDurationHHMM(checkinMinutes)} ${originTz.code}`,
+            limitLabel: `+ Limit (${tripShortBadge}):`,
+            limitValue: `+${formatDurationHMM(result.maxExtensionMins)}`,
+            blockValue: `-${formatDurationHHMM(blockMinutes)}`,
+            releaseLabel: `- ${releaseTerm} (${selectedReleaseShortName}):`,
+            releaseValue: `-${formatDurationHHMM(releaseMinutes)}`,
+            originTimeout: `${result.originTimeout.clock} ${originTz.code}`,
+            tzShift: `${shiftText} (${originTz.code} → ${currentTz.code})`,
+            finalTimeout: `${result.finalTimeout.clock} ${currentTz.code}`
+          }
+        };
+      }
+
       // --- Write-only renderers ----------------------------------------------
       function renderAirlineBar(barEl, view, { onSelect }) {
         barEl.innerHTML = '';
@@ -951,6 +1062,49 @@
         });
       }
 
+      function renderReceipt(view) {
+        document.getElementById('timeoutClockOutput').textContent = view.primary.timeoutClock;
+        document.getElementById('timeoutTzOutput').textContent = view.primary.timeoutTz;
+        document.getElementById('appliedLimitSummary').textContent = view.primary.appliedLimitSummary;
+
+        const rolloverBadge = document.getElementById('dayRolloverBadge');
+        rolloverBadge.textContent = view.dayRolloverBadge.text;
+        rolloverBadge.className = view.dayRolloverBadge.className;
+
+        document.getElementById('tzShiftBadge').textContent = view.tzShiftBadge.text;
+
+        const statusBanner = document.getElementById('statusBanner');
+        const statusDot = document.getElementById('statusDot');
+        const statusHeaderText = document.getElementById('statusHeaderText');
+        const statusCountdownPill = document.getElementById('statusCountdownPill');
+
+        statusBanner.className = view.status.bannerClassName;
+        statusBanner.style.backgroundColor = view.status.bannerStyle.backgroundColor;
+        statusBanner.style.borderColor = view.status.bannerStyle.borderColor;
+        statusBanner.style.color = view.status.bannerStyle.color;
+
+        statusDot.className = view.status.dotClassName;
+        statusDot.style.backgroundColor = view.status.dotStyle.backgroundColor;
+
+        statusHeaderText.textContent = view.status.headerText;
+
+        statusCountdownPill.className = view.status.pillClassName;
+        statusCountdownPill.style.backgroundColor = view.status.pillStyle.backgroundColor;
+        statusCountdownPill.style.color = view.status.pillStyle.color;
+        statusCountdownPill.textContent = view.status.pillText;
+
+        const receipt = view.receipt;
+        document.getElementById('mathCheckin').textContent = receipt.checkin;
+        document.getElementById('mathLimitLabel').textContent = receipt.limitLabel;
+        document.getElementById('mathLimitVal').textContent = receipt.limitValue;
+        document.getElementById('mathBlockVal').textContent = receipt.blockValue;
+        document.getElementById('mathReleaseLabel').textContent = receipt.releaseLabel;
+        document.getElementById('mathReleaseVal').textContent = receipt.releaseValue;
+        document.getElementById('mathOriginTimeout').textContent = receipt.originTimeout;
+        document.getElementById('mathTzShift').textContent = receipt.tzShift;
+        document.getElementById('mathFinalTimeout').textContent = receipt.finalTimeout;
+      }
+
       return {
         selectAirlineTransition,
         tripTypeTransition,
@@ -962,10 +1116,12 @@
         tripTypeView,
         releaseOptionsView,
         timeZoneOptions,
+        receiptView,
         renderAirlineBar,
         renderTripTypeSelect,
         renderReleaseOptions,
-        renderTimeZoneSelects
+        renderTimeZoneSelects,
+        renderReceipt
       };
     })();
 
@@ -1137,7 +1293,6 @@
 
     function recalculate(state = appState) {
       const airline = AIRLINES[state.activeAirlineId];
-      const releaseTerm = airline.releaseTerm || 'Release';
       const trip = airline.tripTypes.find(t => t.id === state.selectedTripTypeId) || airline.tripTypes[0];
 
       const checkinMins = parseClock24Minutes(document.getElementById('checkinInput').value, 0);
@@ -1166,103 +1321,16 @@
         maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins)
       });
 
-      const maxExtensionMins = result.maxExtensionMins;
-      const finalTimeoutFormatted = result.finalTimeout;
-      const originTimeoutFormatted = result.originTimeout;
-      const remainingMins = result.remainingMins;
-      const tzShiftMinutes = result.tzShiftMinutes;
-      const tzShiftHours = tzShiftMinutes / 60;
-      const originTzObj = result.originTz;
-      const currentTzObj = result.currentTz;
+      const view = UI.receiptView(result, {
+        checkinMinutes: checkinMins,
+        blockMinutes: blockMins,
+        releaseMinutes: releaseMins,
+        tripShortBadge: trip.shortBadge,
+        releaseTerm: airline.releaseTerm || 'Release',
+        selectedReleaseShortName: state.selectedReleaseShortName
+      });
 
-      // Update Primary Boarding Pass Outputs
-      document.getElementById('timeoutClockOutput').textContent = finalTimeoutFormatted.clock;
-      document.getElementById('timeoutTzOutput').textContent = currentTzObj.code;
-      document.getElementById('appliedLimitSummary').textContent = `Max: ${formatDurationHMM(maxExtensionMins)}`;
-
-      // Day rollover badge
-      const rolloverBadge = document.getElementById('dayRolloverBadge');
-      if (finalTimeoutFormatted.dayOffset > 0) {
-        rolloverBadge.textContent = `+${finalTimeoutFormatted.dayOffset}d Next Day`;
-        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300';
-      } else if (finalTimeoutFormatted.dayOffset < 0) {
-        rolloverBadge.textContent = `${finalTimeoutFormatted.dayOffset}d Prev Day`;
-        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200';
-      } else {
-        rolloverBadge.textContent = 'Same Duty Day';
-        rolloverBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200';
-      }
-
-      // Time Zone Shift Badge in Step 4
-      const tzBadge = document.getElementById('tzShiftBadge');
-      if (tzShiftHours === 0) {
-        tzBadge.textContent = 'Same TZ (0h)';
-      } else {
-        const sign = tzShiftHours > 0 ? `+${tzShiftHours}h` : `${tzShiftHours}h`;
-        const dir = tzShiftHours > 0 ? 'ahead' : 'behind';
-        tzBadge.textContent = `${sign} ${dir}`;
-      }
-
-      // Three-Tier Status Banner:
-      // - Green  (diff > 30):        TIME REMAINING / T-H:MM
-      // - Yellow (1 <= diff <= 30): CLOSING IN     / T-00:XX
-      // - Red    (diff <= 0):       OVER MAX       / H:MM OVER MAX
-      const statusBanner = document.getElementById('statusBanner');
-      const statusDot = document.getElementById('statusDot');
-      const statusHeaderText = document.getElementById('statusHeaderText');
-      const statusCountdownPill = document.getElementById('statusCountdownPill');
-
-      if (remainingMins <= 0) {
-        const overMins = Math.abs(remainingMins);
-        statusBanner.style.backgroundColor = '';
-        statusBanner.style.borderColor = '';
-        statusBanner.style.color = '';
-        statusBanner.className = 'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200';
-        statusDot.style.backgroundColor = '';
-        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-pulse';
-        statusHeaderText.textContent = 'OVER MAX // DUTY EXCEEDED';
-        statusCountdownPill.style.backgroundColor = '';
-        statusCountdownPill.style.color = '';
-        statusCountdownPill.className = 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums';
-        statusCountdownPill.textContent = `${formatDurationHMM(overMins)} OVER MAX`;
-      } else if (remainingMins <= 30) {
-        statusBanner.style.backgroundColor = '#FFFBEB';
-        statusBanner.style.borderColor = '#F59E0B';
-        statusBanner.style.color = '#92400E';
-        statusBanner.className = 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200';
-        statusDot.style.backgroundColor = '#D97706';
-        statusDot.className = 'w-2.5 h-2.5 rounded-full animate-pulse';
-        statusHeaderText.textContent = 'CAUTION // TIME REMAINING';
-        statusCountdownPill.style.backgroundColor = '#F59E0B';
-        statusCountdownPill.style.color = '#FFFFFF';
-        statusCountdownPill.className = 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs';
-        statusCountdownPill.textContent = `T-00:${String(remainingMins).padStart(2, '0')}`;
-      } else {
-        statusBanner.style.backgroundColor = '';
-        statusBanner.style.borderColor = '';
-        statusBanner.style.color = '';
-        statusBanner.className = 'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200';
-        statusDot.style.backgroundColor = '';
-        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-pulse';
-        statusHeaderText.textContent = 'TIME REMAINING';
-        statusCountdownPill.style.backgroundColor = '';
-        statusCountdownPill.style.color = '';
-        statusCountdownPill.className = 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums';
-        statusCountdownPill.textContent = `T-${formatDurationHMM(remainingMins)}`;
-      }
-
-      // Update Calculation Math Drawer
-      document.getElementById('mathCheckin').textContent = `${formatDurationHHMM(checkinMins)} ${originTzObj.code}`;
-      document.getElementById('mathLimitLabel').textContent = `+ Limit (${trip.shortBadge}):`;
-      document.getElementById('mathLimitVal').textContent = `+${formatDurationHMM(maxExtensionMins)}`;
-      document.getElementById('mathBlockVal').textContent = `-${formatDurationHHMM(blockMins)}`;
-      document.getElementById('mathReleaseLabel').textContent = `- ${releaseTerm} (${state.selectedReleaseShortName}):`;
-      document.getElementById('mathReleaseVal').textContent = `-${formatDurationHHMM(releaseMins)}`;
-      document.getElementById('mathOriginTimeout').textContent = `${originTimeoutFormatted.clock} ${originTzObj.code}`;
-
-      const shiftStr = tzShiftHours === 0 ? '0h' : (tzShiftHours > 0 ? `+${tzShiftHours}h` : `${tzShiftHours}h`);
-      document.getElementById('mathTzShift').textContent = `${shiftStr} (${originTzObj.code} → ${currentTzObj.code})`;
-      document.getElementById('mathFinalTimeout').textContent = `${finalTimeoutFormatted.clock} ${currentTzObj.code}`;
+      UI.renderReceipt(view);
     }
 
     // =========================================================================
