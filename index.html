@@ -61,8 +61,12 @@
     }
 
     .brand-soft-card {
-      background-color: var(--brand-accent-soft);
-      border-color: var(--brand-accent-border);
+      background-color: var(--brand-accent);
+      border-color: var(--brand-accent);
+      color: #FFFFFF;
+    }
+    .brand-soft-card * {
+      color: #FFFFFF;
     }
 
     /* Smooth accordion transition for calculation math drawer */
@@ -169,13 +173,6 @@
       box-shadow: 0 1px 3px 0 var(--shadow-color), 0 1px 2px -1px var(--shadow-color);
     }
 
-    [data-theme="dark"] .brand-soft-card {
-      background-color: var(--brand-accent);
-      border-color: var(--brand-accent);
-    }
-    [data-theme="dark"] .brand-soft-card * {
-      color: #FFFFFF !important;
-    }
     [data-theme="dark"] .brand-step-badge {
       background-color: var(--brand-accent);
       color: #FFFFFF;
