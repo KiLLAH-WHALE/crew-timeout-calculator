@@ -63,10 +63,10 @@
     .brand-soft-card {
       background-color: var(--brand-accent-soft);
       border-color: var(--brand-accent-border);
-      color: #0F172A;
+      color: #0F172A !important;
     }
     .brand-soft-card * {
-      color: #0F172A;
+      color: #0F172A !important;
     }
 
     /* Smooth accordion transition for calculation math drawer */
@@ -182,6 +182,10 @@
     }
     [data-theme="dark"] .bg-brand-accent {
       background-color: var(--brand-accent) !important;
+    }
+    [data-theme="dark"] .brand-soft-card,
+    [data-theme="dark"] .brand-soft-card * {
+      color: #FFFFFF !important;
     }
 
     [data-theme="dark"] #mathDrawer {
