@@ -270,7 +270,7 @@
             inputmode="numeric"
             placeholder="HH:MM"
             aria-label="Current 24-hour local time"
-            class="w-16 bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
+            class="w-20 bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
           />
         </div>
       </div>
@@ -332,7 +332,7 @@
             inputmode="numeric"
             placeholder="HH:MM"
             aria-describedby="skdHelperText"
-            class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-right font-mono text-sm font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
+            class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-right font-mono text-sm font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
           />
         </div>
 
@@ -352,7 +352,7 @@
           <span class="text-[10px] font-mono font-semibold text-slate-400 uppercase">Duty Start</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-[max-content_1fr] gap-2.5 items-end">
           <div>
             <label for="checkinInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Report Time (24H)</label>
             <input
@@ -361,16 +361,16 @@
               value=""
               inputmode="numeric"
               placeholder="HH:MM"
-              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
+              class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
             />
           </div>
 
-          <div>
+          <div class="min-w-0">
             <label for="originTzSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">ORIGIN TIME ZONE</label>
             <div class="relative">
               <select
                 id="originTzSelect"
-                class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+                class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white truncate"
               >
                 <!-- Populated via JS -->
               </select>
@@ -410,7 +410,7 @@
             inputmode="numeric"
             placeholder="HH:MM"
             aria-describedby="lastBlockHelperText"
-            class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-accent focus:bg-white tabular-nums"
+            class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-accent focus:bg-white tabular-nums"
           />
         </div>
 
