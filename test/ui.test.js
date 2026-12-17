@@ -158,7 +158,17 @@ function makeDocument() {
     },
     createElement(tag) { return new FakeElement(tag); },
     documentElement: root,
-    activeElement: null
+    activeElement: null,
+    querySelector(selector) {
+      // Simple implementation for the test - find section:nth-of-type(2) h2
+      if (selector === 'section:nth-of-type(2) h2') {
+        // Return a fake element for the step 2 heading
+        const el = new FakeElement('h2');
+        el.textContent = 'Report Time & Time Zone';
+        return el;
+      }
+      return null;
+    }
   };
   return { document, els, root };
 }
@@ -193,7 +203,7 @@ const ACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabo
 const INACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
 const FUTURE_SLOT_CLASS = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
 const SELECTED_RELEASE_CLASS = 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs';
-const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition';
+const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
 
 test('airline bar: active pill and future slot for the single configured airline', () => {
   const { sandbox, els, airlines } = loadApp();
@@ -233,25 +243,30 @@ test('airline selection: applies theme CSS variables and release-aware labels', 
   assert.strictEqual(els.airlineCodeBadge.textContent, 'DORITO OPS');
   assert.strictEqual(els.airlineThemeLabel.textContent, 'Dorito Livery');
   assert.strictEqual(els.step3Heading.textContent, 'Last Leg Block & Release');
-  assert.strictEqual(els.releaseRequirementLabel.textContent, 'Release Requirement');
-  assert.strictEqual(els.currentTzHelper.textContent, 'Select station timezone after release');
+  assert.strictEqual(els.releaseRequirementLabel.textContent, 'Release Type');
+  assert.strictEqual(els.currentTzHelper.textContent, 'current timezone');
 });
 
-test('trip type: first option is selected and drives badge, helper, SKD visibility, and footnote', () => {
+test('trip type: placeholder selected by default; user must choose trip type', () => {
   const { sandbox, els } = loadApp();
   sandbox.selectAirline('dorito');
 
   const select = els.tripTypeSelect;
-  assert.strictEqual(select.children.length, 5);
-  assert.strictEqual(select.value, 'single_day');
+  // 5 trip types + 1 disabled placeholder (hidden from dropdown)
+  assert.strictEqual(select.children.length, 6);
+  // Placeholder is selected by default (empty value)
+  assert.strictEqual(select.value, '');
   assert.strictEqual(select.children[0].selected, true);
-  assert.strictEqual(select.children[1].selected, false);
-  assert.strictEqual(select.children[0].textContent, 'DOM/INTL Single Day Rotation');
+  // Placeholder at index 0 is disabled and hidden
+  assert.strictEqual(select.children[0].disabled, true);
+  assert.strictEqual(select.children[0].hidden, true);
+  assert.strictEqual(select.children[0].textContent, 'select trip type');
+  assert.strictEqual(select.children[1].textContent, 'DOM/INTL Single Day Rotation');
 
-  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00 or SKD+2:00');
-  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM if greater than 15:00');
-  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
-  assert.strictEqual(els.tripTypeFootnote.textContent, '');
+  // Badge and helper show placeholder state
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Select Trip Type');
+  assert.strictEqual(els.skdHelperText.textContent, 'Select a trip type first');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
   assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), true);
 });
 
@@ -263,7 +278,7 @@ test('trip type: multi-day hides the SKD input and keeps the threshold helper', 
   sandbox.handleTripTypeChange();
 
   assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00');
-  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM if greater than 15:00');
+  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty day if greater than 15:00');
   assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
   assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), true);
 });
@@ -276,7 +291,7 @@ test('trip type: exception market shows the SKD input and the contractual footno
   sandbox.handleTripTypeChange();
 
   assert.strictEqual(els.activeRuleBadge.textContent, 'Max SKD+2:00');
-  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty in HH:MM');
+  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty');
   assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
   assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), false);
   assert.strictEqual(
@@ -288,6 +303,9 @@ test('trip type: exception market shows the SKD input and the contractual footno
 test('release options: first option selected by default; click reselects and recalculates', () => {
   const { sandbox, els, state } = loadApp();
   sandbox.selectAirline('dorito');
+  // Select a trip type first (required for recalculate to work)
+  els.tripTypeSelect.value = 'single_day';
+  sandbox.handleTripTypeChange();
   // Populate time zones so recalculate works with IANA values
   sandbox.populateTimeZoneSelects();
   // Set valid IANA time zone values and check-in time
@@ -309,7 +327,8 @@ test('release options: first option selected by default; click reselects and rec
   assert.strictEqual(passport.className, UNSELECTED_RELEASE_CLASS);
   assert.match(domestic.innerHTML, /0:15 — Domestic \/ Standard/);
   assert.match(domestic.innerHTML, /Standard post-block/);
-  assert.match(domestic.innerHTML, /border-slate-900 bg-slate-900/);
+  assert.match(domestic.innerHTML, /border-brand-accent bg-brand-accent/);
+  assert.match(domestic.innerHTML, /text-white/);
   assert.match(passport.innerHTML, /0:30 — Passport Required/);
   assert.match(passport.innerHTML, /Intl or customs/);
   assert.match(passport.innerHTML, /border-slate-400/);
@@ -344,20 +363,25 @@ test('time zone selects: populate origin and current options from US_TIMEZONES',
   sandbox.populateTimeZoneSelects();
 
   const zones = timeZones();
-  assert.strictEqual(els.originTzSelect.children.length, zones.length);
-  assert.strictEqual(els.currentTzSelect.children.length, zones.length);
-  // Values are now IANA identifiers
-  assert.strictEqual(els.originTzSelect.children[0].value, zones[0].iana);
-  assert.strictEqual(els.originTzSelect.children[5].value, zones[5].iana);
+  // Now includes default "select" option at index 0
+  assert.strictEqual(els.originTzSelect.children.length, zones.length + 1);
+  assert.strictEqual(els.currentTzSelect.children.length, zones.length + 1);
+  // Values are now IANA identifiers (index 1 is first real zone)
+  assert.strictEqual(els.originTzSelect.children[0].value, '');
+  assert.strictEqual(els.originTzSelect.children[0].textContent, 'select origin TZ');
+  assert.strictEqual(els.originTzSelect.children[1].value, zones[0].iana);
+  assert.strictEqual(els.originTzSelect.children[6].value, zones[5].iana);
+  assert.strictEqual(els.currentTzSelect.children[0].value, '');
+  assert.strictEqual(els.currentTzSelect.children[0].textContent, 'select current time zone');
   // Text content shows DST-aware codes (ET, CT, MT, PT, AKT, HT)
   // In December (standard time), these match the old codes
-  assert.match(els.originTzSelect.children[0].textContent, /ET \(UTC[+-]?\d+\)/);
-  assert.match(els.originTzSelect.children[5].textContent, /HT \(UTC[+-]?\d+\)/);
-  assert.match(els.currentTzSelect.children[0].textContent, /Eastern Time — UTC[+-]?\d+/);
-  assert.match(els.currentTzSelect.children[5].textContent, /Hawaii Time — UTC[+-]?\d+/);
+  assert.match(els.originTzSelect.children[1].textContent, /ET \(UTC[+-]?\d+\)/);
+  assert.match(els.originTzSelect.children[6].textContent, /HT \(UTC[+-]?\d+\)/);
+  assert.match(els.currentTzSelect.children[1].textContent, /Eastern Time — UTC[+-]?\d+/);
+  assert.match(els.currentTzSelect.children[6].textContent, /Hawaii Time — UTC[+-]?\d+/);
 });
 
-test('airline reselection resets trip type and release to the first options', () => {
+test('airline reselection resets trip type to placeholder and release to first option', () => {
   const { sandbox, els, state } = loadApp();
   sandbox.selectAirline('dorito');
 
@@ -368,10 +392,11 @@ test('airline reselection resets trip type and release to the first options', ()
 
   sandbox.selectAirline('dorito');
 
-  assert.strictEqual(state().selectedTripTypeId, 'single_day');
+  // Trip type is reset to placeholder (empty), not first option
+  assert.strictEqual(state().selectedTripTypeId, '');
   assert.strictEqual(state().selectedReleaseMins, 30);
   assert.strictEqual(state().selectedReleaseShortName, 'Passport Req');
-  assert.strictEqual(els.tripTypeSelect.value, 'single_day');
+  assert.strictEqual(els.tripTypeSelect.value, '');
   assert.strictEqual(els.releaseOptionsGrid.children[0].className, UNSELECTED_RELEASE_CLASS);
   assert.strictEqual(els.releaseOptionsGrid.children[1].className, SELECTED_RELEASE_CLASS);
 
@@ -391,14 +416,15 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
 
   assert.strictEqual(els.airlineSegmentedBar.children[0].textContent, 'Dorito');
   assert.strictEqual(els.airlineSegmentedBar.children[1].textContent, '+ More Airlines Soon');
-  assert.strictEqual(els.tripTypeSelect.value, 'single_day');
-  assert.strictEqual(els.tripTypeSelect.children.length, 5);
-  assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00 or SKD+2:00');
-  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), false);
+  // No trip type selected by default - placeholder is shown
+  assert.strictEqual(els.tripTypeSelect.value, '');
+  assert.strictEqual(els.tripTypeSelect.children.length, 6); // 5 trip types + 1 placeholder
+  assert.strictEqual(els.activeRuleBadge.textContent, 'Select Trip Type');
+  assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
   assert.strictEqual(els.releaseOptionsGrid.children.length, 2);
   assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.originTzSelect.children.length, 6);
-  assert.strictEqual(els.currentTzSelect.children.length, 6);
+  assert.strictEqual(els.originTzSelect.children.length, 7); // 6 time zones + 1 placeholder
+  assert.strictEqual(els.currentTzSelect.children.length, 7); // 6 time zones + 1 placeholder
 
   // Set up valid time zones and check-in for recalculate
   els.originTzSelect.value = 'America/New_York';
@@ -471,19 +497,20 @@ test('UI view models: airline bar, trip type, release, and time zone projections
 
   assert.deepStrictEqual(plain(UI.airlineLabels(d)), {
     step3Heading: 'Last Leg Block & Release',
-    releaseRequirementLabel: 'Release Requirement',
-    currentTzHelper: 'Select station timezone after release'
+    releaseRequirementLabel: 'Release Type',
+    currentTzHelper: 'current timezone',
+    reportTerm: 'Report Time'
   });
 
   const tripOptions = UI.tripTypeOptions(d, 'exception_single');
+  // tripTypeOptions returns only real trip types (no placeholder)
   assert.strictEqual(tripOptions.length, 5);
-  assert.strictEqual(tripOptions[0].selected, false);
-  assert.strictEqual(tripOptions[2].selected, true);
+  assert.strictEqual(tripOptions[2].selected, true); // exception_single is at index 2
 
   const exceptionTrip = d.tripTypes.find(trip => trip.id === 'exception_single');
   assert.deepStrictEqual(plain(UI.tripTypeView(d, exceptionTrip)), {
     activeRuleBadge: 'Max SKD+2:00',
-    skdHelperText: 'Enter scheduled duty in HH:MM',
+    skdHelperText: 'Enter scheduled duty',
     skdContainerHidden: false,
     footnoteText: exceptionTrip.footnote,
     footnoteHidden: false
@@ -501,8 +528,9 @@ test('UI view models: airline bar, trip type, release, and time zone projections
   assert.strictEqual(invalidRelease.buttons[0].isSelected, true);
 
   const zones = UI.timeZoneOptions(timeZones());
+  // timeZoneOptions returns only real time zones (no placeholder)
   assert.strictEqual(zones.origin.length, 6);
-  // Values are now IANA identifiers
+  assert.strictEqual(zones.current.length, 6);
   assert.strictEqual(zones.origin[0].value, 'America/New_York');
   // Text content shows DST-aware codes
   assert.match(zones.origin[0].textContent, /ET \(UTC[+-]?\d+\)/);

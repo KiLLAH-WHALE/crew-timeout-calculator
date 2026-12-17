@@ -72,8 +72,8 @@
 
     /* Dark mode overrides */
     [data-theme="dark"] {
-      --bg-primary: #0B1220;
-      --bg-secondary: #111827;
+      --bg-primary: #003366;
+      --bg-secondary: #0B1220;
       --bg-tertiary: #1F2937;
       --text-primary: #F8FAFC;
       --text-secondary: #CBD5E1;
@@ -94,9 +94,10 @@
     }
 
     [data-theme="dark"] section.bg-white,
-    [data-theme="dark"] .bg-white {
-      background-color: var(--bg-secondary);
-      border-color: var(--border-color);
+    [data-theme="dark"] .bg-white,
+    [data-theme="dark"] .bg-white\/60 {
+      background-color: var(--bg-secondary) !important;
+      border-color: var(--border-color) !important;
     }
 
     [data-theme="dark"] .bg-slate-50 {
@@ -169,8 +170,21 @@
     }
 
     [data-theme="dark"] .brand-soft-card {
-      background-color: var(--brand-accent-soft);
-      border-color: var(--brand-accent-border);
+      background-color: var(--brand-accent);
+      border-color: var(--brand-accent);
+    }
+    [data-theme="dark"] .brand-soft-card * {
+      color: #FFFFFF !important;
+    }
+    [data-theme="dark"] .brand-step-badge {
+      background-color: var(--brand-accent);
+      color: #FFFFFF;
+    }
+    [data-theme="dark"] .border-brand-accent {
+      border-color: var(--brand-accent) !important;
+    }
+    [data-theme="dark"] .bg-brand-accent {
+      background-color: var(--brand-accent) !important;
     }
 
     [data-theme="dark"] #mathDrawer {
@@ -225,7 +239,7 @@
 <body class="min-h-screen flex flex-col justify-between antialiased selection:bg-slate-900 selection:text-white">
 
   <!-- Main Mobile-First App Container -->
-  <div class="w-full max-w-md mx-auto flex-1 flex flex-col bg-[#F1F5F9] sm:my-6 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-300/80 overflow-hidden">
+  <div class="w-full max-w-md mx-auto flex-1 flex flex-col bg-slate-100 dark:bg-[var(--bg-primary)] sm:my-6 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-300/80 dark:border-slate-700 overflow-hidden">
 
     <!-- Airline Branded Top Header + Segmented Airline Selector -->
     <header class="brand-header px-4 pt-4 pb-4 shadow-md transition-colors duration-300">
@@ -257,7 +271,7 @@
             type="text"
             id="nowTimeInput"
             inputmode="numeric"
-            placeholder="00:00"
+            placeholder="HH:MM"
             aria-label="Current 24-hour local time"
             class="w-16 bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
           />
@@ -311,7 +325,7 @@
         <div id="skdInputContainer" class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3">
           <div>
             <label for="skdDutyInput" class="block text-xs font-bold text-slate-800">Scheduled Duty Day (SKD)</label>
-            <span id="skdHelperText" class="text-[11px] text-slate-500">Enter scheduled duty in HH:MM if greater than 15:00</span>
+            <span id="skdHelperText" class="text-[11px] text-slate-500">Enter scheduled duty day if greater than 15:00</span>
             <span id="skdCapWarning" class="hidden text-[11px] text-amber-600 font-medium"></span>
           </div>
           <input
@@ -319,7 +333,7 @@
             id="skdDutyInput"
             value=""
             inputmode="numeric"
-            placeholder="00:00"
+            placeholder="HH:MM"
             aria-describedby="skdHelperText"
             class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-right font-mono text-sm font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
           />
@@ -330,32 +344,32 @@
       </section>
 
       <!-- =================================================================== -->
-      <!-- STEP 2: CHECK-IN TIME & ORIGIN TIME ZONE                            -->
+      <!-- STEP 2: REPORT TIME & TIME ZONE                                     -->
       <!-- =================================================================== -->
       <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="brand-step-badge w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
-            <h2 class="text-sm font-bold text-slate-900">Check-In &amp; Origin Time Zone</h2>
+            <h2 class="text-sm font-bold text-slate-900">Report Time &amp; Time Zone</h2>
           </div>
           <span class="text-[10px] font-mono font-semibold text-slate-400 uppercase">Duty Start</span>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label for="checkinInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Check-In (24H)</label>
+            <label for="checkinInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Report Time (24H)</label>
             <input
               type="text"
               id="checkinInput"
               value=""
               inputmode="numeric"
-              placeholder="00:00"
+              placeholder="HH:MM"
               class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white tabular-nums"
             />
           </div>
 
           <div>
-            <label for="originTzSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Origin TZ</label>
+            <label for="originTzSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">ORIGIN TIME ZONE</label>
             <div class="relative">
               <select
                 id="originTzSelect"
@@ -389,7 +403,7 @@
         <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
           <div>
             <label for="lastBlockInput" class="block text-xs font-bold text-slate-800">Last Leg Block Time</label>
-            <span id="lastBlockHelperText" class="text-[11px] text-slate-500">Scheduled or updated block (H:MM)</span>
+            <span id="lastBlockHelperText" class="text-[11px] text-slate-500">current block time of last leg (00:15–17:59)</span>
             <span id="blockCapWarning" class="hidden text-[11px] text-amber-600 font-medium"></span>
           </div>
           <input
@@ -397,15 +411,15 @@
             id="lastBlockInput"
             value=""
             inputmode="numeric"
-            placeholder="00:00"
+            placeholder="HH:MM"
             aria-describedby="lastBlockHelperText"
-            class="w-24 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 tabular-nums"
+            class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-right font-mono text-base font-extrabold text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-accent focus:bg-white tabular-nums"
           />
         </div>
 
         <!-- Release Radio Cards -->
         <div>
-          <span id="releaseRequirementLabel" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Release Requirement</span>
+          <span id="releaseRequirementLabel" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Release Type</span>
           <div id="releaseOptionsGrid" class="grid grid-cols-2 gap-2.5">
             <!-- Populated dynamically per airline -->
           </div>
@@ -426,7 +440,7 @@
           </span>
         </div>
 
-        <p id="currentTzHelper" class="text-[11px] text-slate-500">Select station timezone after release</p>
+        <p id="currentTzHelper" class="text-[11px] text-slate-500">current timezone</p>
 
         <div class="relative">
           <select
@@ -517,7 +531,7 @@
           <!-- Expandable Receipt Breakdown -->
           <div id="mathDrawer" class="hidden mt-2.5 bg-slate-50 border border-slate-200/90 rounded-xl p-3 font-mono text-xs text-slate-700 space-y-1.5">
             <div class="flex justify-between">
-              <span class="text-slate-500">Check-In (Origin):</span>
+              <span id="mathCheckinLabel" class="text-slate-500">Report Time (Origin):</span>
               <span id="mathCheckin" class="font-bold text-slate-900">07:30 EST</span>
             </div>
             <div class="flex justify-between">
@@ -555,9 +569,9 @@
     </main>
 
     <!-- Subtle Footer -->
-    <footer class="px-4 py-3 text-center text-[11px] text-slate-400 border-t border-slate-200/80 bg-white/60 leading-relaxed">
-      <div class="font-bold tracking-wider text-slate-500">FOR EDUCATIONAL PURPOSES ONLY</div>
-      <div>Verify all legality figures and calculations against company work rules</div>
+    <footer class="px-4 py-3 text-center text-[11px] text-slate-400 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-700 bg-white/60 dark:bg-[var(--bg-secondary)] leading-relaxed">
+      <div class="font-bold tracking-wider text-slate-500 dark:text-slate-400">FOR EDUCATIONAL PURPOSES ONLY</div>
+      <div class="dark:text-slate-500">Verify all legality figures and calculations against company work rules</div>
     </footer>
   </div>
 
@@ -614,6 +628,7 @@
         opsBadge: 'DORITO OPS',
         themeLabel: 'Dorito Livery',
         releaseTerm: 'Release',
+        reportTerm: 'Report Time',
         colors: {
           headerBg: '#003366',       // Deep Airline Blue
           headerText: '#FFFFFF',
@@ -787,7 +802,7 @@
     // =========================================================================
     let appState = {
       activeAirlineId: 'dorito',
-      selectedTripTypeId: 'single_day',
+      selectedTripTypeId: '',
       selectedReleaseMins: 15,
       selectedReleaseShortName: 'Domestic',
       isLiveClockSynced: true,
@@ -1105,6 +1120,10 @@
       }
 
       function tripTypeTransition(state, airline, tripTypeId) {
+        // Allow empty string (no trip type selected) - user must choose
+        if (tripTypeId === '') {
+          return { ...state, selectedTripTypeId: '' };
+        }
         const exists = airline.tripTypes.some(trip => trip.id === tripTypeId);
         return { ...state, selectedTripTypeId: exists ? tripTypeId : airline.tripTypes[0].id };
       }
@@ -1162,10 +1181,12 @@
       function airlineLabels(airline) {
         const releaseTerm = airline.releaseTerm || 'Release';
         const releaseTermLower = releaseTerm.toLowerCase();
+        const reportTerm = airline.reportTerm || 'Report Time';
         return {
           step3Heading: `Last Leg Block & ${releaseTerm}`,
-          releaseRequirementLabel: `${releaseTerm} Requirement`,
-          currentTzHelper: `Select station timezone after ${releaseTermLower}`
+          releaseRequirementLabel: `${releaseTerm} Type`,
+          currentTzHelper: `current timezone`,
+          reportTerm
         };
       }
 
@@ -1181,8 +1202,8 @@
         return {
           activeRuleBadge: trip.shortBadge,
           skdHelperText: trip.skdOnly
-            ? 'Enter scheduled duty in HH:MM'
-            : `Enter scheduled duty in HH:MM if greater than ${trip.skdThresholdLabel}`,
+            ? 'Enter scheduled duty'
+            : `Enter scheduled duty day if greater than ${trip.skdThresholdLabel}`,
           skdContainerHidden: !trip.needsSkd,
           footnoteText: trip.footnote,
           footnoteHidden: !trip.footnote
@@ -1206,15 +1227,15 @@
               isSelected,
               className: isSelected
                 ? 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs'
-                : 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition',
+                : 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700',
               innerHTML: `
           <div class="flex items-center justify-between gap-1.5">
-            <span class="text-xs font-extrabold leading-snug ${isSelected ? 'text-slate-950' : 'text-slate-700'}">${option.label}</span>
-            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border ${isSelected ? 'border-slate-900 bg-slate-900' : 'border-slate-400'}">
+            <span class="text-xs font-extrabold leading-snug ${isSelected ? 'text-white' : 'text-slate-700 dark:text-slate-300'}">${option.label}</span>
+            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border ${isSelected ? 'border-brand-accent bg-brand-accent' : 'border-slate-400 dark:border-slate-600'}">
               ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
             </span>
           </div>
-          <div class="text-[11px] ${isSelected ? 'text-slate-700 font-medium' : 'text-slate-500'} mt-0.5">${option.sublabel}</div>
+          <div class="text-[11px] ${isSelected ? 'text-white/90 font-medium' : 'text-slate-500 dark:text-slate-400'} mt-0.5">${option.sublabel}</div>
         `
             };
           })
@@ -1333,7 +1354,8 @@
           releaseMinutes,
           tripShortBadge,
           releaseTerm,
-          selectedReleaseShortName
+          selectedReleaseShortName,
+          reportTerm
         } = context;
 
         const originTz = result.originTz;
@@ -1361,7 +1383,8 @@
             releaseValue: `-${formatDurationHHMM(releaseMinutes)}`,
             originTimeout: `${result.originTimeout.clock} ${originTz.code}`,
             tzShift: `${shiftText} (${originTz.code} → ${currentTz.code})`,
-            finalTimeout: `${result.finalTimeout.clock} ${currentTz.code}`
+            finalTimeout: `${result.finalTimeout.clock} ${currentTz.code}`,
+            reportTerm
           }
         };
       }
@@ -1392,6 +1415,14 @@
 
       function renderTripTypeSelect(selectEl, options) {
         selectEl.innerHTML = '';
+        // Add disabled placeholder option (hidden from dropdown list)
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'select trip type';
+        placeholder.disabled = true;
+        placeholder.hidden = true;
+        placeholder.selected = !options.some(o => o.selected);
+        selectEl.appendChild(placeholder);
         options.forEach(option => {
           const el = document.createElement('option');
           el.value = option.value;
@@ -1417,17 +1448,37 @@
         originEl.innerHTML = '';
         currentEl.innerHTML = '';
 
+        // Add disabled placeholder for origin timezone
+        const originPlaceholder = document.createElement('option');
+        originPlaceholder.value = '';
+        originPlaceholder.textContent = 'select origin TZ';
+        originPlaceholder.disabled = true;
+        originPlaceholder.hidden = true;
+        originPlaceholder.selected = !view.origin.some(o => o.value === originEl.value);
+        originEl.appendChild(originPlaceholder);
+
         view.origin.forEach(option => {
           const el = document.createElement('option');
           el.value = option.value;
           el.textContent = option.textContent;
+          if (option.value === originEl.value) el.selected = true;
           originEl.appendChild(el);
         });
+
+        // Add disabled placeholder for current timezone
+        const currentPlaceholder = document.createElement('option');
+        currentPlaceholder.value = '';
+        currentPlaceholder.textContent = 'select current time zone';
+        currentPlaceholder.disabled = true;
+        currentPlaceholder.hidden = true;
+        currentPlaceholder.selected = !view.current.some(o => o.value === currentEl.value);
+        currentEl.appendChild(currentPlaceholder);
 
         view.current.forEach(option => {
           const el = document.createElement('option');
           el.value = option.value;
           el.textContent = option.textContent;
+          if (option.value === currentEl.value) el.selected = true;
           currentEl.appendChild(el);
         });
       }
@@ -1473,6 +1524,11 @@
         document.getElementById('mathOriginTimeout').textContent = receipt.originTimeout;
         document.getElementById('mathTzShift').textContent = receipt.tzShift;
         document.getElementById('mathFinalTimeout').textContent = receipt.finalTimeout;
+        // Update the "Report Time (Origin):" label in math drawer to use reportTerm
+        const mathCheckinLabel = document.getElementById('mathCheckinLabel');
+        if (mathCheckinLabel && receipt.reportTerm) {
+          mathCheckinLabel.textContent = `${receipt.reportTerm} (Origin):`;
+        }
       }
 
       return {
@@ -1613,12 +1669,15 @@
        */
       function paletteFor(airline, mode) {
         const c = airline.colors;
+        // Dark mode colors - inverted: header/boxes use dark grey, body uses blue
+        const DARK_GREY = '#0B1220';
+        const DARK_BLUE = '#003366';
         // Dark mode overrides - explicit values per airline
         const darkOverrides = {
           // Base dark backgrounds
-          '--brand-header-bg': mode === 'dark' ? '#0B1220' : c.headerBg,
+          '--brand-header-bg': mode === 'dark' ? DARK_GREY : c.headerBg,
           '--brand-header-text': mode === 'dark' ? '#F8FAFC' : c.headerText,
-          '--brand-primary': mode === 'dark' ? '#1E2A4A' : c.primary,
+          '--brand-primary': mode === 'dark' ? DARK_GREY : c.primary,
           '--brand-accent': c.accent, // Keep brand accent
           '--brand-accent-soft': mode === 'dark' ? 'rgba(192, 25, 51, 0.15)' : c.accentSoft,
           '--brand-accent-border': mode === 'dark' ? 'rgba(192, 25, 51, 0.4)' : c.accentBorder,
@@ -1684,6 +1743,11 @@
       document.getElementById('step3Heading').textContent = labels.step3Heading;
       document.getElementById('releaseRequirementLabel').textContent = labels.releaseRequirementLabel;
       document.getElementById('currentTzHelper').textContent = labels.currentTzHelper;
+      // Update the Step 2 heading to use the configurable report term
+      const step2Heading = document.querySelector('section:nth-of-type(2) h2');
+      if (step2Heading && labels.reportTerm) {
+        step2Heading.textContent = `${labels.reportTerm} & Time Zone`;
+      }
     }
 
     function renderAirlineBar() {
@@ -1696,28 +1760,38 @@
 
     function renderTripType(airline) {
       const select = document.getElementById('tripTypeSelect');
-      const trip = airline.tripTypes.find(candidate => candidate.id === appState.selectedTripTypeId)
-        || airline.tripTypes[0];
+      // Don't default to first trip type - let user choose
+      const trip = appState.selectedTripTypeId
+        ? airline.tripTypes.find(candidate => candidate.id === appState.selectedTripTypeId)
+        : null;
 
       UI.renderTripTypeSelect(select, UI.tripTypeOptions(airline, appState.selectedTripTypeId));
 
-      const view = UI.tripTypeView(airline, trip);
-      document.getElementById('activeRuleBadge').textContent = view.activeRuleBadge;
-      document.getElementById('skdHelperText').textContent = view.skdHelperText;
+      if (trip) {
+        const view = UI.tripTypeView(airline, trip);
+        document.getElementById('activeRuleBadge').textContent = view.activeRuleBadge;
+        document.getElementById('skdHelperText').textContent = view.skdHelperText;
 
-      const skdContainer = document.getElementById('skdInputContainer');
-      if (view.skdContainerHidden) {
-        skdContainer.classList.add('hidden');
-      } else {
-        skdContainer.classList.remove('hidden');
-      }
+        const skdContainer = document.getElementById('skdInputContainer');
+        if (view.skdContainerHidden) {
+          skdContainer.classList.add('hidden');
+        } else {
+          skdContainer.classList.remove('hidden');
+        }
 
-      const footnoteEl = document.getElementById('tripTypeFootnote');
-      footnoteEl.textContent = view.footnoteText;
-      if (view.footnoteHidden) {
-        footnoteEl.classList.add('hidden');
+        const footnoteEl = document.getElementById('tripTypeFootnote');
+        footnoteEl.textContent = view.footnoteText;
+        if (view.footnoteHidden) {
+          footnoteEl.classList.add('hidden');
+        } else {
+          footnoteEl.classList.remove('hidden');
+        }
       } else {
-        footnoteEl.classList.remove('hidden');
+        // No trip type selected - show placeholder state
+        document.getElementById('activeRuleBadge').textContent = 'Select Trip Type';
+        document.getElementById('skdHelperText').textContent = 'Select a trip type first';
+        document.getElementById('skdInputContainer').classList.add('hidden');
+        document.getElementById('tripTypeFootnote').classList.add('hidden');
       }
     }
 
@@ -1748,7 +1822,8 @@
       if (!airline) return;
 
       appState = UI.selectAirlineTransition(appState, airlineId, AIRLINES);
-      appState = UI.tripTypeTransition(appState, airline, airline.tripTypes[0].id);
+      // Don't auto-select first trip type - user must choose
+      appState = UI.tripTypeTransition(appState, airline, '');
 
       applyAirline(airline);
       renderAirlineBar();
@@ -1848,7 +1923,33 @@
 
     function recalculate(state = appState) {
       const airline = AIRLINES[state.activeAirlineId];
-      const trip = airline.tripTypes.find(t => t.id === state.selectedTripTypeId) || airline.tripTypes[0];
+      const trip = state.selectedTripTypeId
+        ? airline.tripTypes.find(t => t.id === state.selectedTripTypeId)
+        : null;
+
+      // If no trip type selected, show error state and return
+      if (!trip) {
+        const statusBanner = document.getElementById('statusBanner');
+        const statusDot = document.getElementById('statusDot');
+        const statusHeaderText = document.getElementById('statusHeaderText');
+        const statusCountdownPill = document.getElementById('statusCountdownPill');
+
+        statusBanner.className = 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200';
+        statusBanner.style.backgroundColor = '#FEF2F2';
+        statusBanner.style.borderColor = '#EF4444';
+        statusBanner.style.color = '#991B1B';
+
+        statusDot.className = 'w-2.5 h-2.5 rounded-full animate-pulse';
+        statusDot.style.backgroundColor = '#EF4444';
+
+        statusHeaderText.textContent = 'MISSING TRIP TYPE';
+        statusCountdownPill.className = 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs';
+        statusCountdownPill.style.backgroundColor = '#EF4444';
+        statusCountdownPill.style.color = '#FFFFFF';
+        statusCountdownPill.textContent = 'Select Trip Type';
+
+        return;
+      }
 
       const checkinInput = document.getElementById('checkinInput');
       const checkinVal = checkinInput.value.trim();
@@ -1872,11 +1973,12 @@
         statusDot.className = 'w-2.5 h-2.5 rounded-full animate-pulse';
         statusDot.style.backgroundColor = '#EF4444';
 
-        statusHeaderText.textContent = 'MISSING CHECK-IN';
+        const reportTerm = airline.reportTerm || 'Report Time';
+        statusHeaderText.textContent = `MISSING ${reportTerm.toUpperCase()}`;
         statusCountdownPill.className = 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs';
         statusCountdownPill.style.backgroundColor = '#EF4444';
         statusCountdownPill.style.color = '#FFFFFF';
-        statusCountdownPill.textContent = 'Enter Check-In Time';
+        statusCountdownPill.textContent = `Enter ${reportTerm}`;
 
         return;
       }
@@ -1903,7 +2005,8 @@
 
       // Block time validation
       const blockCapWarning = document.getElementById('blockCapWarning');
-      const maxBlockMins = 18 * 60; // Reasonable max block time (18h)
+      const minBlockMins = 15; // 00:15 minimum
+      const maxBlockMins = 17 * 60 + 59; // 17:59 maximum (unrealistic to exceed)
       const maxDutyLimit = trip.maxDutyMinutes || (trip.addsOneMinuteOver !== false ? 17 * 60 + 1 : 17 * 60);
       // Compute the effective max duty minutes for this trip type (using capped SKD if applicable)
       let effectiveMaxDutyMins;
@@ -1916,7 +2019,12 @@
         effectiveMaxDutyMins += 1;
       }
 
-      if (blockMins > maxBlockMins) {
+      if (blockMins < minBlockMins) {
+        const minH = Math.floor(minBlockMins / 60);
+        const minM = minBlockMins % 60;
+        blockCapWarning.textContent = `⚠ Block time must be at least ${minH}:${String(minM).padStart(2, '0')}`;
+        blockCapWarning.classList.remove('hidden');
+      } else if (blockMins > maxBlockMins) {
         const capH = Math.floor(maxBlockMins / 60);
         const capM = maxBlockMins % 60;
         blockCapWarning.textContent = `⚠ Block time exceeds ${capH}:${String(capM).padStart(2, '0')} max`;
@@ -1997,7 +2105,8 @@
         releaseMinutes: releaseMins,
         tripShortBadge: trip.shortBadge,
         releaseTerm: airline.releaseTerm || 'Release',
-        selectedReleaseShortName: state.selectedReleaseShortName
+        selectedReleaseShortName: state.selectedReleaseShortName,
+        reportTerm: airline.reportTerm || 'Report Time'
       });
 
       UI.renderReceipt(view);
@@ -2097,14 +2206,14 @@
       }
 
       populateTimeZoneSelects();
-      // Attach strict 24-hour clock formatting to Check-In (with 00:00 placeholder & HH:MM normalization)
+      // Attach strict 24-hour clock formatting to Report Time (with HH:MM placeholder & HH:MM normalization)
       attach24hClockBehavior(document.getElementById('checkinInput'), {
         defaultFormatted: '00:00',
         allowEmpty: true,
         onBlur: updateShareUrl
       });
 
-      // Attach right-to-left duration parsing/formatting (130 -> 1:30) with greyed-out 00:00 placeholder
+      // Attach right-to-left duration parsing/formatting (130 -> 1:30) with greyed-out HH:MM placeholder
       attachDurationRTLBehavior(document.getElementById('skdDutyInput'), { onBlur: updateShareUrl });
       attachDurationRTLBehavior(document.getElementById('lastBlockInput'), { onBlur: updateShareUrl });
 
