@@ -12,8 +12,10 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
-      // Key Tailwind's dark: variants off our data-theme attribute (NOT the OS setting)
-      darkMode: ['selector', '[data-theme="dark"]'],
+      // Key Tailwind's dark: variants off a `.dark` class that we sync with our
+      // data-theme attribute (in Theme.applyMode). This keeps EVERY element —
+      // Tailwind utilities and custom CSS alike — on the same light/dark switch.
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -23,6 +25,23 @@
         }
       }
     }
+  </script>
+  <script>
+    // Apply the light/dark mode before first paint so the entire page renders
+    // in the right theme immediately (no flash), defaulting to the OS setting.
+    (function () {
+      try {
+        var saved = (typeof localStorage !== 'undefined') ? localStorage.getItem('themeMode') : null;
+        var prefersDark = (typeof window !== 'undefined' && window.matchMedia)
+          ? window.matchMedia('(prefers-color-scheme: dark)').matches
+          : false;
+        var mode = (saved === 'light' || saved === 'dark') ? saved : (prefersDark ? 'dark' : 'light');
+        var rootEl = document.documentElement;
+        rootEl.setAttribute('data-theme', mode);
+        if (mode === 'dark') rootEl.classList.add('dark');
+        else rootEl.classList.remove('dark');
+      } catch (e) { /* no-op */ }
+    })();
   </script>
   <style>
     /* Dynamic Airline Theme Variables (Updated via JS per selected airline) */
@@ -1696,9 +1715,17 @@
        */
       function applyMode(mode, airline) {
         if (typeof document !== 'undefined') {
-          document.documentElement.setAttribute('data-theme', mode);
-          const palette = paletteFor(airline, mode);
           const root = document.documentElement;
+          // data-theme drives all our custom [data-theme="dark"] CSS rules
+          root.setAttribute('data-theme', mode);
+          // `.dark` class drives all Tailwind `dark:` utility classes.
+          // Keeping both in lockstep guarantees the whole page changes together.
+          if (mode === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          const palette = paletteFor(airline, mode);
           Object.entries(palette).forEach(([prop, value]) => {
             root.style.setProperty(prop, value);
           });
