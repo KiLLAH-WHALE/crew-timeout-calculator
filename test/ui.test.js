@@ -203,7 +203,7 @@ const ACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabo
 const INACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
 const FUTURE_SLOT_CLASS = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
 const SELECTED_RELEASE_CLASS = 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs';
-const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-slate-100 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
+const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-white hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
 
 test('airline bar: active pill and future slot for the single configured airline', () => {
   const { sandbox, els, airlines } = loadApp();
