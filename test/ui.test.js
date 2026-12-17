@@ -240,8 +240,6 @@ test('airline selection: applies theme CSS variables and release-aware labels', 
   assert.strictEqual(root.style['--brand-pill-active-bg'], colors.pillActiveBg);
   assert.strictEqual(root.style['--brand-pill-active-text'], colors.pillActiveText);
 
-  assert.strictEqual(els.airlineCodeBadge.textContent, 'DORITO OPS');
-  assert.strictEqual(els.airlineThemeLabel.textContent, 'Dorito Livery');
   assert.strictEqual(els.step3Heading.textContent, 'Last Leg Block & Release');
   assert.strictEqual(els.releaseRequirementLabel.textContent, 'Release Type');
   assert.strictEqual(els.currentTzHelper.textContent, 'current timezone');

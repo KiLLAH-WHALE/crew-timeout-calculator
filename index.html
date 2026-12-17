@@ -245,49 +245,35 @@
     <!-- Airline Branded Top Header + Segmented Airline Selector -->
     <header class="brand-header px-4 pt-4 pb-4 shadow-md transition-colors duration-300">
       <div class="flex items-center justify-between gap-2 mb-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <span id="airlineCodeBadge" class="text-[10px] font-mono font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-white/10 text-sky-300 border border-white/15">
-              DORITO OPS
-            </span>
-            <span class="text-[10px] font-mono text-slate-300 uppercase tracking-wider">24H DUTY CLOCK</span>
-          </div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white mt-1">
-            Crew Timeout Calculator
-          </h1>
-        </div>
+        <h1 class="text-lg font-extrabold tracking-tight text-white">
+          Crew Timeout Calculator
+        </h1>
+        <button type="button" id="themeToggleBtn" title="Toggle dark mode" class="text-sm font-mono font-bold uppercase px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0" aria-label="Toggle dark/light mode">
+          <span id="themeToggleIcon">🌙</span>
+        </button>
+      </div>
 
-        <!-- Live / Custom 24H Reference Clock -->
-        <div class="text-right bg-black/25 border border-white/15 rounded-2xl px-2.5 py-1.5">
-          <div class="flex items-center justify-end gap-1.5">
-            <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
-            <button type="button" id="syncLiveBtn" title="Live clock synced. Auto-updates every 15s. Click to manually resync." class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition">
-              LIVE
-            </button>
-            <button type="button" id="themeToggleBtn" title="Toggle dark mode" class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-white/10 hover:bg-white/20 text-white transition" aria-label="Toggle dark/light mode">
-              <span id="themeToggleIcon">🌙</span>
-            </button>
-          </div>
-          <input
-            type="text"
-            id="nowTimeInput"
-            inputmode="numeric"
-            placeholder="HH:MM"
-            aria-label="Current 24-hour local time"
-            class="w-20 bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
-          />
+      <!-- Live / Custom 24H Reference Clock -->
+      <div class="bg-black/25 border border-white/15 rounded-2xl px-3 py-2 mb-3">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[9px] font-mono uppercase tracking-wider text-slate-300">Current Time</span>
+          <button type="button" id="syncLiveBtn" title="Live clock synced. Auto-updates every 15s. Click to manually resync." class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition">
+            LIVE
+          </button>
         </div>
+        <input
+          type="text"
+          id="nowTimeInput"
+          inputmode="numeric"
+          placeholder="HH:MM"
+          aria-label="Current 24-hour local time"
+          class="w-20 bg-transparent text-left font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
+        />
       </div>
 
       <!-- Segmented Airline Toggle Bar (Prototype 1 Pill Style, Extensible for Future Airlines) -->
-      <div>
-        <div class="flex items-center justify-between mb-1">
-          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-300">Airline Contract &amp; Livery</span>
-          <span id="airlineThemeLabel" class="text-[10px] font-mono text-slate-300">Dorito Standard</span>
-        </div>
-        <div id="airlineSegmentedBar" class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10">
-          <!-- Populated dynamically from AIRLINES config -->
-        </div>
+      <div id="airlineSegmentedBar" class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10">
+        <!-- Populated dynamically from AIRLINES config -->
       </div>
     </header>
 
@@ -1734,9 +1720,6 @@
       root.style.setProperty('--brand-accent-border', colors.accentBorder);
       root.style.setProperty('--brand-pill-active-bg', colors.pillActiveBg);
       root.style.setProperty('--brand-pill-active-text', colors.pillActiveText);
-
-      document.getElementById('airlineCodeBadge').textContent = airline.opsBadge;
-      document.getElementById('airlineThemeLabel').textContent = airline.themeLabel;
 
       const labels = UI.airlineLabels(airline);
       document.getElementById('step3Heading').textContent = labels.step3Heading;
