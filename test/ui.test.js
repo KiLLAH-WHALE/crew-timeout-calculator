@@ -9,6 +9,14 @@ const START = HTML.lastIndexOf('<script>') + '<script>'.length;
 const END = HTML.lastIndexOf('</script>');
 const SOURCE = HTML.slice(START, END);
 
+// Load module sources for test environment (vm doesn't execute <script src="...">)
+const MODULE_SOURCES = {
+  'trip-type': fs.readFileSync(path.join(__dirname, '..', 'modules', 'trip-type.js'), 'utf8'),
+  'time-zone': fs.readFileSync(path.join(__dirname, '..', 'modules', 'time-zone.js'), 'utf8'),
+  'alignment-policy': fs.readFileSync(path.join(__dirname, '..', 'modules', 'alignment-policy.js'), 'utf8'),
+  'engine': fs.readFileSync(path.join(__dirname, '..', 'modules', 'engine.js'), 'utf8')
+};
+
 const SELECT_IDS = new Set(['tripTypeSelect', 'originTzSelect', 'currentTzSelect']);
 const INITIAL_CLASSES = {
   skdInputContainer: '',
@@ -187,6 +195,10 @@ function loadApp() {
     console
   };
   vm.createContext(sandbox);
+  // Run module sources first to populate sandbox global with module exports
+  for (const source of Object.values(MODULE_SOURCES)) {
+    vm.runInContext(source, sandbox, { filename: 'module' });
+  }
   vm.runInContext(SOURCE, sandbox, { filename: 'index.html' });
   return {
     sandbox,
@@ -540,8 +552,8 @@ function receiptResult(overrides = {}) {
     originTimeout: { clock: '22:16', dayOffset: 0 },
     finalTimeout: { clock: '19:16', dayOffset: 0 },
     tzShiftMinutes: -180,
-    originTz: { code: 'EST' },
-    currentTz: { code: 'PST' },
+    originTzCode: 'EST',
+    currentTzCode: 'PST',
     remainingMins: 156,
     ...overrides
   };
@@ -692,13 +704,15 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
     }
   };
 
+  // Use IANA zones (new format). In December (standard time), these are EST/PST.
   setInputs({
     checkinInput: '07:30', skdDutyInput: '', lastBlockInput: '',
-    originTzSelect: '-5', currentTzSelect: '-8', nowTimeInput: '16:40'
+    originTzSelect: 'America/New_York', currentTzSelect: 'America/Los_Angeles', nowTimeInput: '16:40'
   });
   T.recalculate(state);
   assert.strictEqual(els.timeoutClockOutput.textContent, '19:16');
-  assert.strictEqual(els.timeoutTzOutput.textContent, 'PST');
+  // In standard time (winter), America/Los_Angeles is PST
+  assert.match(els.timeoutTzOutput.textContent, /^(PST|PDT)$/);
   assert.strictEqual(els.appliedLimitSummary.textContent, 'Max: 15:00');
   assert.strictEqual(els.statusBanner.className, GREEN_STATUS.bannerClassName);
   assert.strictEqual(els.statusBanner.style.backgroundColor, '');
@@ -746,16 +760,17 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
   assert.strictEqual(els.statusCountdownPill.style.color, '');
   assert.strictEqual(els.statusCountdownPill.textContent, '0:04 OVER MAX');
 
+  // Use IANA zones (new format). In standard time, America/New_York is EST.
   setInputs({
     checkinInput: '22:00', nowTimeInput: '01:00',
-    originTzSelect: '-5', currentTzSelect: '-5'
+    originTzSelect: 'America/New_York', currentTzSelect: 'America/New_York'
   });
   T.recalculate(state);
   assert.strictEqual(els.timeoutClockOutput.textContent, '12:46');
   assert.strictEqual(els.dayRolloverBadge.textContent, '+1d Next Day');
   assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300');
-  assert.strictEqual(els.mathOriginTimeout.textContent, '12:46 EST');
-  assert.strictEqual(els.mathFinalTimeout.textContent, '12:46 EST');
+  assert.match(els.mathOriginTimeout.textContent, /12:46 (EST|EDT)/);
+  assert.match(els.mathFinalTimeout.textContent, /12:46 (EST|EDT)/);
 });
 
 test('DOM entry: typing into the initialized check-in input uses the pure policy', () => {

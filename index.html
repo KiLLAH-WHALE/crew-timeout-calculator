@@ -583,6 +583,12 @@
     </footer>
   </div>
 
+  <!-- Module Scripts (loaded before main script for browser) -->
+  <script src="modules/trip-type.js"></script>
+  <script src="modules/time-zone.js"></script>
+  <script src="modules/alignment-policy.js"></script>
+  <script src="modules/engine.js"></script>
+
   <script>
     // Polyfill URLSearchParams for test environment (Node vm)
     if (typeof URLSearchParams === 'undefined') {
@@ -664,12 +670,7 @@
             // FAR 117 max duty ~17h depending on start time; cap SKD at 16h for safety
             maxSkdMinutes: 16 * 60,
             maxDutyMinutes: 17 * 60,
-            addsOneMinuteOver: true,
-            calcMaxMins: (skdMins, trip) => {
-              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
-              const raw = Math.max(15 * 60, cappedSkd + 2 * 60);
-              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
-            }
+            addsOneMinuteOver: true
           },
           {
             id: 'multi_day',
@@ -680,11 +681,7 @@
             skdThresholdLabel: '15:00',
             footnote: '',
             maxDutyMinutes: 15 * 60,
-            addsOneMinuteOver: true,
-            calcMaxMins: (skdMins, trip) => {
-              const raw = 15 * 60;
-              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
-            }
+            addsOneMinuteOver: true
           },
           {
             id: 'exception_single',
@@ -697,12 +694,7 @@
             // Exception markets: SKD-based but still subject to FAR 117 max
             maxSkdMinutes: 16 * 60,
             maxDutyMinutes: 18 * 60,
-            addsOneMinuteOver: true,
-            calcMaxMins: (skdMins, trip) => {
-              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
-              const raw = cappedSkd + 2 * 60;
-              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
-            }
+            addsOneMinuteOver: true
           },
           {
             id: 'transoceanic',
@@ -714,12 +706,7 @@
             footnote: '',
             maxSkdMinutes: 18 * 60,
             maxDutyMinutes: 19 * 60,
-            addsOneMinuteOver: true,
-            calcMaxMins: (skdMins, trip) => {
-              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
-              const raw = Math.max(16 * 60, cappedSkd + 3 * 60);
-              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
-            }
+            addsOneMinuteOver: true
           },
           {
             id: 'transoceanic_ulr',
@@ -731,12 +718,7 @@
             footnote: '',
             maxSkdMinutes: 18 * 60,
             maxDutyMinutes: 19 * 60,
-            addsOneMinuteOver: true,
-            calcMaxMins: (skdMins, trip) => {
-              const cappedSkd = trip.maxSkdMinutes ? Math.min(skdMins, trip.maxSkdMinutes) : skdMins;
-              const raw = cappedSkd + 3 * 60;
-              return trip.maxDutyMinutes ? Math.min(raw, trip.maxDutyMinutes) : raw;
-            }
+            addsOneMinuteOver: true
           }
         ]
       }
@@ -1085,30 +1067,6 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
-    // Legacy offset-to-code mapping for engine compatibility (numeric offsets)
-    const LEGACY_TZ_BY_OFFSET = {
-      '-300': { code: 'EST', offsetMinutes: -300 },  // UTC-5
-      '-360': { code: 'CST', offsetMinutes: -360 },  // UTC-6
-      '-420': { code: 'MST', offsetMinutes: -420 },  // UTC-7
-      '-480': { code: 'PST', offsetMinutes: -480 },  // UTC-8
-      '-540': { code: 'AKST', offsetMinutes: -540 }, // UTC-9
-      '-600': { code: 'HST', offsetMinutes: -600 }   // UTC-10
-    };
-
-    function getTzByOffset(offset) {
-      // Legacy: direct numeric offset lookup (used by computeDutyClock)
-      const key = String(Number(offset) * 60);
-      return LEGACY_TZ_BY_OFFSET[key] || LEGACY_TZ_BY_OFFSET['-300'];
-    }
-
-    /**
-     * Get time zone info for a select value (IANA zone) at a reference date.
-     * The select value is the IANA zone identifier.
-     */
-    function getTzInfoFromSelect(ianaZone, refDate = new Date()) {
-      return getTzInfo(ianaZone, refDate);
-    }
-
     // =========================================================================
     // 4. AIRLINE THEME & UI POPULATION
     //
@@ -1364,8 +1322,9 @@
           reportTerm
         } = context;
 
-        const originTz = result.originTz;
-        const currentTz = result.currentTz;
+        // New engine returns originTzCode and currentTzCode directly
+        const originTzCode = result.originTzCode;
+        const currentTzCode = result.currentTzCode;
         const tzShiftHours = result.tzShiftMinutes / 60;
         const shiftText = tzShiftHours === 0
           ? '0h'
@@ -1374,22 +1333,22 @@
         return {
           primary: {
             timeoutClock: result.finalTimeout.clock,
-            timeoutTz: currentTz.code,
+            timeoutTz: currentTzCode,
             appliedLimitSummary: `Max: ${formatDurationHMM(result.maxExtensionMins)}`
           },
           dayRolloverBadge: rolloverBadgeView(result.finalTimeout),
           tzShiftBadge: tzShiftBadgeView(result.tzShiftMinutes),
           status: statusView(result.remainingMins),
           receipt: {
-            checkin: `${formatDurationHHMM(checkinMinutes)} ${originTz.code}`,
+            checkin: `${formatDurationHHMM(checkinMinutes)} ${originTzCode}`,
             limitLabel: `+ Limit (${tripShortBadge}):`,
             limitValue: `+${formatDurationHMM(result.maxExtensionMins)}`,
             blockValue: `-${formatDurationHHMM(blockMinutes)}`,
             releaseLabel: `- ${releaseTerm} (${selectedReleaseShortName}):`,
             releaseValue: `-${formatDurationHHMM(releaseMinutes)}`,
-            originTimeout: `${result.originTimeout.clock} ${originTz.code}`,
-            tzShift: `${shiftText} (${originTz.code} → ${currentTz.code})`,
-            finalTimeout: `${result.finalTimeout.clock} ${currentTz.code}`,
+            originTimeout: `${result.originTimeout.clock} ${originTzCode}`,
+            tzShift: `${shiftText} (${originTzCode} → ${currentTzCode})`,
+            finalTimeout: `${result.finalTimeout.clock} ${currentTzCode}`,
             reportTerm
           }
         };
@@ -1620,8 +1579,8 @@
           releaseMins = airline.releaseOptions[0].mins;
         }
 
-        // Time zones - validate against known US_TIMEZONES (by IANA or legacy offset)
-        const knownTzValues = US_TIMEZONES.map(tz => tz.iana).concat(US_TIMEZONES.map(tz => String(tz.offset)));
+        // Time zones - validate against known US_TIMEZONES (IANA only)
+        const knownTzValues = US_TIMEZONES.map(tz => tz.iana);
         let origin = params.get('origin') || US_TIMEZONES[0].iana;
         if (!knownTzValues.includes(origin)) origin = US_TIMEZONES[0].iana;
 
@@ -1710,6 +1669,14 @@
 
       /**
        * Apply theme mode to document root and update airline palette.
+       *
+       * THEME SYSTEM — four touchpoints must stay in sync (see THEMING.md):
+       *   1. tailwind.config `darkMode: 'class'`
+       *   2. the pre-paint head script (sets data-theme + .dark before paint)
+       *   3. the `[data-theme="dark"]` CSS block (custom CSS variables)
+       *   4. this function — the ONLY runtime writer of the mode and palette
+       * This is the single writer: `data-theme` and `.dark` are always set
+       * together so Tailwind's dark: variants and our custom CSS cannot diverge.
        * @param {'light' | 'dark'} mode
        * @param {object} airline - Current airline config
        */
@@ -1739,16 +1706,11 @@
 
     // --- Thin wiring: appState is the single source of truth -------------------
     function applyAirline(airline) {
-      const colors = airline.colors;
       const root = document.documentElement;
-      root.style.setProperty('--brand-header-bg', colors.headerBg);
-      root.style.setProperty('--brand-header-text', colors.headerText);
-      root.style.setProperty('--brand-primary', colors.primary);
-      root.style.setProperty('--brand-accent', colors.accent);
-      root.style.setProperty('--brand-accent-soft', colors.accentSoft);
-      root.style.setProperty('--brand-accent-border', colors.accentBorder);
-      root.style.setProperty('--brand-pill-active-bg', colors.pillActiveBg);
-      root.style.setProperty('--brand-pill-active-text', colors.pillActiveText);
+      // Paint the airline palette THROUGH the theme layer so the colors always
+      // match the current mode. Writing --brand-* here directly would repaint a
+      // dark page with light-mode colors (see THEMING.md).
+      Theme.applyMode(root.getAttribute('data-theme') || Theme.resolveMode(), airline);
 
       const labels = UI.airlineLabels(airline);
       document.getElementById('step3Heading').textContent = labels.step3Heading;
@@ -1842,10 +1804,6 @@
       populateReleaseOptions(airline);
       recalculate();
       updateShareUrl();
-
-      // Re-apply theme for the new airline
-      const currentMode = document.documentElement.getAttribute('data-theme') || 'light';
-      Theme.applyMode(currentMode, airline);
     }
 
     function handleTripTypeChange() {
@@ -1866,80 +1824,19 @@
      * option off point, time zone shift, and remaining time.
      * Invariants: clock values normalize mod 1440; remaining uses the
      *   midnight-alignment rule; maxDutyMinutes is the trip-type formula adapter.
+     * 
+     * NOTE: The new engine seam is in modules/engine.js (computeDutyClock).
+     * This file now uses the module's computeDutyClock via the module script tag.
      */
-    function computeDutyClock(input) {
-      const {
-        checkInMinutes,
-        skdMinutes,
-        blockMinutes,
-        releaseMinutes,
-        originOffsetMinutes,
-        currentOffsetMinutes,
-        nowMinutes,
-        maxDutyMinutes,
-        addsOneMinuteOver = true  // Default true for backward compatibility
-      } = input;
-
-      // 1. Maximum legal duty limit in minutes (+1 minute over if enabled)
-      const maxExtensionMins = maxDutyMinutes(skdMinutes);
-      const totalDutyLimitMins = maxExtensionMins + (addsOneMinuteOver ? 1 : 0);
-
-      // 2. Option Off Point in Origin Time Zone:
-      //    Check-in + Max Extension + 1 minute over - Last Leg Block - Release
-      const originTimeoutTotalMins = checkInMinutes + totalDutyLimitMins - blockMinutes - releaseMinutes;
-      const originTimeout = formatClock24(originTimeoutTotalMins);
-
-      // 3. Convert to Current Time Zone
-      const tzShiftMinutes = (currentOffsetMinutes - originOffsetMinutes) * 60;
-      const finalTimeoutTotalMins = originTimeoutTotalMins + tzShiftMinutes;
-      const finalTimeout = formatClock24(finalTimeoutTotalMins);
-
-      // 4. Compare against Current Time (24h) in Current Time Zone
-      const checkinInCurrentTzMins = checkInMinutes + tzShiftMinutes;
-      // finalTimeoutTotalMins already declared in step 3
-
-      // Determine calendar day of check-in and timeout in current TZ
-      // Using floor division (works for negative values too)
-      const checkinDay = Math.floor(checkinInCurrentTzMins / 1440);
-      const timeoutDay = Math.floor(finalTimeoutTotalMins / 1440);
-
-      // Normalize check-in to clock face (0-1439)
-      const checkinClock = ((checkinInCurrentTzMins % 1440) + 1440) % 1440;
-
-      let alignedNowMins = nowMinutes;
-      // If timeout is on a later calendar day than check-in, and the current
-      // clock time is before check-in clock time, then "now" falls on the
-      // timeout day (or later) — add 24h to align with the duty day.
-      if (timeoutDay > checkinDay && nowMinutes < checkinClock) {
-        alignedNowMins += 1440;
-      }
-
-      const remainingMins = finalTimeoutTotalMins - alignedNowMins;
-
-      return {
-        maxExtensionMins,
-        totalDutyLimitMins,
-        originTimeoutTotalMins,
-        originTimeout,
-        finalTimeoutTotalMins,
-        finalTimeout,
-        tzShiftMinutes,
-        originTz: getTzByOffset(originOffsetMinutes),
-        currentTz: getTzByOffset(currentOffsetMinutes),
-        checkinInCurrentTzMins,
-        alignedNowMins,
-        remainingMins
-      };
-    }
 
     function recalculate(state = appState) {
       const airline = AIRLINES[state.activeAirlineId];
-      const trip = state.selectedTripTypeId
+      const tripConfig = state.selectedTripTypeId
         ? airline.tripTypes.find(t => t.id === state.selectedTripTypeId)
         : null;
 
       // If no trip type selected, show error state and return
-      if (!trip) {
+      if (!tripConfig) {
         const statusBanner = document.getElementById('statusBanner');
         const statusDot = document.getElementById('statusDot');
         const statusHeaderText = document.getElementById('statusHeaderText');
@@ -2003,118 +1900,70 @@
       const blockMins = parseDurationRightToLeft(document.getElementById('lastBlockInput').value);
       const releaseMins = state.selectedReleaseMins;
 
-      // SKD cap warning: show if entered SKD exceeds trip type max
+      // Create adapters from modules
+      const tripTypeAdapter = createTripTypeAdapter(tripConfig);
+      const timeZoneAdapter = createTimeZoneAdapter(US_TIMEZONES);
+      const alignmentPolicy = createDayBoundaryPolicy();
+      const refDate = new Date();
+
+      // SKD validation (issue #6) - uses adapter
+      const skdValidation = tripTypeAdapter.validateSkd(skdMins);
+      const cappedSkdMins = skdValidation.capped;
+
       const skdCapWarning = document.getElementById('skdCapWarning');
-      if (trip.needsSkd && trip.maxSkdMinutes && skdMins > trip.maxSkdMinutes) {
-        const capH = Math.floor(trip.maxSkdMinutes / 60);
-        const capM = trip.maxSkdMinutes % 60;
-        skdCapWarning.textContent = `⚠ SKD capped at ${capH}:${String(capM).padStart(2, '0')} for calculation`;
+      if (skdValidation.warning) {
+        skdCapWarning.textContent = skdValidation.warning;
         skdCapWarning.classList.remove('hidden');
       } else {
         skdCapWarning.classList.add('hidden');
       }
 
-      // Block time validation
+      // Block validation (issue #10) - uses adapter
+      const blockValidation = tripTypeAdapter.validateBlock(blockMins, releaseMins, skdMins);
       const blockCapWarning = document.getElementById('blockCapWarning');
-      const minBlockMins = 15; // 00:15 minimum
-      const maxBlockMins = 17 * 60 + 59; // 17:59 maximum (unrealistic to exceed)
-      const maxDutyLimit = trip.maxDutyMinutes || (trip.addsOneMinuteOver !== false ? 17 * 60 + 1 : 17 * 60);
-      // Compute the effective max duty minutes for this trip type (using capped SKD if applicable)
-      let effectiveMaxDutyMins;
-      if (trip.needsSkd && trip.maxSkdMinutes && skdMins > trip.maxSkdMinutes) {
-        effectiveMaxDutyMins = trip.calcMaxMins(trip.maxSkdMinutes, trip);
-      } else {
-        effectiveMaxDutyMins = trip.calcMaxMins(skdMins, trip);
-      }
-      if (trip.addsOneMinuteOver !== false) {
-        effectiveMaxDutyMins += 1;
-      }
-
-      if (blockMins < minBlockMins) {
-        const minH = Math.floor(minBlockMins / 60);
-        const minM = minBlockMins % 60;
-        blockCapWarning.textContent = `⚠ Block time must be at least ${minH}:${String(minM).padStart(2, '0')}`;
-        blockCapWarning.classList.remove('hidden');
-      } else if (blockMins > maxBlockMins) {
-        const capH = Math.floor(maxBlockMins / 60);
-        const capM = maxBlockMins % 60;
-        blockCapWarning.textContent = `⚠ Block time exceeds ${capH}:${String(capM).padStart(2, '0')} max`;
-        blockCapWarning.classList.remove('hidden');
-      } else if (blockMins + releaseMins > effectiveMaxDutyMins) {
-        // Block + release exceeds total duty limit
-        const limitH = Math.floor(effectiveMaxDutyMins / 60);
-        const limitM = effectiveMaxDutyMins % 60;
-        blockCapWarning.textContent = `⚠ Block + release exceeds max duty (${limitH}:${String(limitM).padStart(2, '0')})`;
+      if (!blockValidation.valid) {
+        blockCapWarning.textContent = blockValidation.warning;
         blockCapWarning.classList.remove('hidden');
       } else {
         blockCapWarning.classList.add('hidden');
       }
 
-      // Get time zone values from selects (can be IANA identifiers or legacy numeric offsets)
-      const originTzValue = document.getElementById('originTzSelect').value;
-      const currentTzValue = document.getElementById('currentTzSelect').value;
+      // Time zone handling (issue #7) - uses adapter
+      const originIana = document.getElementById('originTzSelect').value;
+      const currentIana = document.getElementById('currentTzSelect').value;
 
-      // Use current date as reference for DST calculation
-      // In a real scenario, this would be the duty date (check-in date)
-      const refDate = new Date();
-
-      // Compute offsets - handle both IANA identifiers and legacy numeric offsets
-      // computeDutyClock expects offsets in HOURS (legacy interface)
-      let originOffsetHours, currentOffsetHours;
-      let originCode, currentCode;
-
-      // Check if value is a legacy numeric offset (e.g., "-5", "-8")
-      const isLegacyOffset = (val) => /^-?\d+$/.test(val);
-
-      if (isLegacyOffset(originTzValue)) {
-        // Legacy: direct numeric offset in hours
-        originOffsetHours = Number(originTzValue);
-        originCode = getTzByOffset(originOffsetHours).code;
-      } else {
-        // New: IANA identifier with DST-aware offset
-        const info = getTzInfoFromSelect(originTzValue, refDate);
-        originOffsetHours = info.offsetMinutes / 60;
-        originCode = info.code;
-      }
-
-      if (isLegacyOffset(currentTzValue)) {
-        currentOffsetHours = Number(currentTzValue);
-        currentCode = getTzByOffset(currentOffsetHours).code;
-      } else {
-        const info = getTzInfoFromSelect(currentTzValue, refDate);
-        currentOffsetHours = info.offsetMinutes / 60;
-        currentCode = info.code;
-      }
+      const originOffsetMinutes = timeZoneAdapter.getOffsetMinutes(originIana, refDate);
+      const currentOffsetMinutes = timeZoneAdapter.getOffsetMinutes(currentIana, refDate);
+      const originTzCode = timeZoneAdapter.getCode(originIana, refDate);
+      const currentTzCode = timeZoneAdapter.getCode(currentIana, refDate);
 
       const nowClockMins = parseClock24Minutes(
         document.getElementById('nowTimeInput').value,
         parseClock24Minutes(getDevice24hTime(), 720)
       );
 
-      // The Duty Calculation Engine's Interface takes parsed inputs;
-      // the DOM is the adapter that supplies them.
-      // Note: computeDutyClock expects offsets in HOURS (legacy parameter names are misleading)
+      // Call engine with adapters (new seam)
       const result = computeDutyClock({
         checkInMinutes: checkinMins,
-        skdMinutes: skdMins,
+        skdMinutes: cappedSkdMins,  // Use capped SKD from validation
         blockMinutes: blockMins,
         releaseMinutes: releaseMins,
-        originOffsetMinutes: originOffsetHours,
-        currentOffsetMinutes: currentOffsetHours,
+        originOffsetMinutes,
+        currentOffsetMinutes,
+        originIana,
+        currentIana,
         nowMinutes: nowClockMins,
-        maxDutyMinutes: (skdMins) => trip.calcMaxMins(skdMins, trip),
-        addsOneMinuteOver: trip.addsOneMinuteOver ?? true
+        tripType: tripTypeAdapter,
+        timeZone: timeZoneAdapter,
+        alignmentPolicy,
+        refDate
       });
-
-      // Override the time zone info with DST-aware codes
-      result.originTz = { code: originCode };
-      result.currentTz = { code: currentCode };
 
       const view = UI.receiptView(result, {
         checkinMinutes: checkinMins,
         blockMinutes: blockMins,
         releaseMinutes: releaseMins,
-        tripShortBadge: trip.shortBadge,
+        tripShortBadge: tripConfig.shortBadge,
         releaseTerm: airline.releaseTerm || 'Release',
         selectedReleaseShortName: state.selectedReleaseShortName,
         reportTerm: airline.reportTerm || 'Report Time'
