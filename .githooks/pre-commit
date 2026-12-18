@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Commit-time guardrail: never commit a broken suite.
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node not found — skipping tests (install Node 18+ to enable the guard)" >&2
+  exit 0
+fi
+
+echo "pre-commit: running the test suite…"
+if ! bash scripts/test.sh >/tmp/pre-commit-tests.log 2>&1; then
+  echo "pre-commit: tests FAILED — commit aborted. Last lines:" >&2
+  tail -25 /tmp/pre-commit-tests.log >&2
+  exit 1
+fi
+grep -E '^ℹ (tests|pass|fail)' /tmp/pre-commit-tests.log || true

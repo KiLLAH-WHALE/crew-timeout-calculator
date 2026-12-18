@@ -1,0 +1,14 @@
+{
+  "name": "crew-timeout-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "24-hour duty clock / Option Off Point calculator for flight crew. Zero dependencies; ships as a static page.",
+  "license": "MIT",
+  "scripts": {
+    "test": "bash scripts/test.sh",
+    "test:raw": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
