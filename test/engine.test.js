@@ -11,77 +11,11 @@ const createDayBoundaryPolicy = sandbox.createDayBoundaryPolicy;
 const createFixedThresholdPolicy = sandbox.createFixedThresholdPolicy;
 const createNoAlignmentPolicy = sandbox.createNoAlignmentPolicy;
 
-// Test data
-const DORITO_TRIP_TYPES = {
-  single_day: {
-    id: 'single_day',
-    label: 'DOM/INTL Single Day Rotation',
-    shortBadge: 'Max 15:00 or SKD+2:00',
-    needsSkd: true,
-    skdOnly: false,
-    skdThresholdLabel: '13:00',
-    footnote: '',
-    maxSkdMinutes: 16 * 60,
-    maxDutyMinutes: 17 * 60,
-    addsOneMinuteOver: true,
-  },
-  multi_day: {
-    id: 'multi_day',
-    label: 'DOM/INTL Multi-Day Rotation',
-    shortBadge: 'Max 15:00',
-    needsSkd: false,
-    skdOnly: false,
-    skdThresholdLabel: '15:00',
-    footnote: '',
-    maxDutyMinutes: 15 * 60,
-    addsOneMinuteOver: true,
-  },
-  exception_single: {
-    id: 'exception_single',
-    label: 'INTL Single Day Rotation > 14h (Exception Markets)*',
-    shortBadge: 'Max SKD+2:00',
-    needsSkd: true,
-    skdOnly: true,
-    skdThresholdLabel: '16:00',
-    footnote: '*Exception Markets...',
-    maxSkdMinutes: 16 * 60,
-    maxDutyMinutes: 18 * 60,
-    addsOneMinuteOver: true,
-  },
-  transoceanic: {
-    id: 'transoceanic',
-    label: 'Transoceanic',
-    shortBadge: 'Max 16:00 or SKD+3:00',
-    needsSkd: true,
-    skdOnly: false,
-    skdThresholdLabel: '13:00',
-    footnote: '',
-    maxSkdMinutes: 18 * 60,
-    maxDutyMinutes: 19 * 60,
-    addsOneMinuteOver: true,
-  },
-  transoceanic_ulr: {
-    id: 'transoceanic_ulr',
-    label: 'Transoceanic > 12 Block Hours / Ultra Long Range',
-    shortBadge: 'Max SKD+3:00',
-    needsSkd: true,
-    skdOnly: true,
-    skdThresholdLabel: '12:00',
-    footnote: '',
-    maxSkdMinutes: 18 * 60,
-    maxDutyMinutes: 19 * 60,
-    addsOneMinuteOver: true,
-  },
-};
-
-const US_TIMEZONES = [
-  { code: 'ET', name: 'Eastern Time', iana: 'America/New_York' },
-  { code: 'CT', name: 'Central Time', iana: 'America/Chicago' },
-  { code: 'MT', name: 'Mountain Time', iana: 'America/Denver' },
-  { code: 'PT', name: 'Pacific Time', iana: 'America/Los_Angeles' },
-  { code: 'AKT', name: 'Alaska Time', iana: 'America/Anchorage' },
-  { code: 'HT', name: 'Hawaii Time', iana: 'Pacific/Honolulu' },
-];
+// Test data: imported from the app's single source of truth, never copied
+const DORITO_TRIP_TYPES = Object.fromEntries(
+  sandbox.AIRLINES.dorito.tripTypes.map((t) => [t.id, t])
+);
+const US_TIMEZONES = sandbox.US_TIMEZONES;
 
 function makeEngineInput(overrides = {}) {
   const tripType = createTripTypeAdapter(DORITO_TRIP_TYPES.single_day);

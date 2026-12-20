@@ -14,7 +14,6 @@
    * @returns {TimeZoneAdapter}
    */
   function createTimeZoneAdapter(knownZones) {
-
     /**
      * Get the UTC offset in minutes for an IANA time zone at a specific date.
      * @param {string} ianaZone - IANA time zone identifier (e.g., 'America/New_York')
@@ -28,17 +27,21 @@
           hour12: false,
           hour: 'numeric',
           minute: 'numeric',
-          timeZoneName: 'shortOffset'
+          timeZoneName: 'shortOffset',
         });
         const parts = fmt.formatToParts(refDate);
-        const offsetPart = parts.find(p => p.type === 'timeZoneName');
+        const offsetPart = parts.find((p) => p.type === 'timeZoneName');
         if (offsetPart) {
           const match = offsetPart.value.match(/GMT([+-]\d+)/);
           if (match) return parseInt(match[1], 10) * 60;
         }
         // Fallback: compute from UTC vs local
-        const utc = new Date(refDate.toLocaleString('en-US', { timeZone: 'UTC' }));
-        const local = new Date(refDate.toLocaleString('en-US', { timeZone: ianaZone }));
+        const utc = new Date(
+          refDate.toLocaleString('en-US', { timeZone: 'UTC' })
+        );
+        const local = new Date(
+          refDate.toLocaleString('en-US', { timeZone: ianaZone })
+        );
         return Math.round((local - utc) / (1000 * 60));
       } catch (e) {
         // Fallback to standard offsets if Intl fails
@@ -48,7 +51,7 @@
           'America/Denver': -7 * 60,
           'America/Los_Angeles': -8 * 60,
           'America/Anchorage': -9 * 60,
-          'Pacific/Honolulu': -10 * 60
+          'Pacific/Honolulu': -10 * 60,
         };
         return fallbacks[ianaZone] ?? -5 * 60;
       }
@@ -67,21 +70,21 @@
           hour12: false,
           hour: 'numeric',
           minute: 'numeric',
-          timeZoneName: 'short'
+          timeZoneName: 'short',
         });
         const parts = fmt.formatToParts(refDate);
-        const offsetPart = parts.find(p => p.type === 'timeZoneName');
+        const offsetPart = parts.find((p) => p.type === 'timeZoneName');
         if (offsetPart) {
           // Extract code like "EST", "EDT", "CST", etc.
           const match = offsetPart.value.match(/\b([A-Z]{3,4})\b/);
           if (match) return match[1];
         }
         // Fallback to known zone code
-        const known = knownZones.find(z => z.iana === ianaZone);
+        const known = knownZones.find((z) => z.iana === ianaZone);
         if (known) return known.code;
         return ianaZone.split('/').pop();
       } catch (e) {
-        const known = knownZones.find(z => z.iana === ianaZone);
+        const known = knownZones.find((z) => z.iana === ianaZone);
         if (known) return known.code;
         return ianaZone.split('/').pop();
       }
@@ -109,7 +112,10 @@
       } else if (hours === 0) {
         return { text: `${sign}${mins}m ${direction}`, isZero: false };
       } else {
-        return { text: `${sign}${hours}h ${mins}m ${direction}`, isZero: false };
+        return {
+          text: `${sign}${hours}h ${mins}m ${direction}`,
+          isZero: false,
+        };
       }
     }
 
@@ -118,14 +124,14 @@
      * @returns {Array<{iana: string, name: string}>}
      */
     function getKnownZones() {
-      return knownZones.map(z => ({ iana: z.iana, name: z.name }));
+      return knownZones.map((z) => ({ iana: z.iana, name: z.name }));
     }
 
     return {
       getOffsetMinutes,
       getCode,
       formatShift,
-      getKnownZones
+      getKnownZones,
     };
   }
 
@@ -135,4 +141,10 @@
   } else {
     globalThis.createTimeZoneAdapter = createTimeZoneAdapter;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(
+  typeof globalThis !== 'undefined'
+    ? globalThis
+    : typeof window !== 'undefined'
+      ? window
+      : this
+);

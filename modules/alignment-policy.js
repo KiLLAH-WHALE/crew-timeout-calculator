@@ -23,7 +23,11 @@
      * @param {number} timeoutCurrentTzMinutes - Timeout time in current TZ (can be negative or >1439)
      * @returns {number} Aligned now minutes
      */
-    function align(nowMinutes, checkinCurrentTzMinutes, timeoutCurrentTzMinutes) {
+    function align(
+      nowMinutes,
+      checkinCurrentTzMinutes,
+      timeoutCurrentTzMinutes
+    ) {
       // Determine calendar day of check-in and timeout in current TZ
       // Using floor division (works for negative values too)
       const checkinDay = Math.floor(checkinCurrentTzMinutes / 1440);
@@ -62,7 +66,11 @@
      * @param {number} timeoutCurrentTzMinutes - Timeout time in current TZ (unused)
      * @returns {number} Aligned now minutes
      */
-    function align(nowMinutes, checkinCurrentTzMinutes, timeoutCurrentTzMinutes) {
+    function align(
+      nowMinutes,
+      checkinCurrentTzMinutes,
+      timeoutCurrentTzMinutes
+    ) {
       let alignedNowMins = nowMinutes;
 
       // Normalize check-in to clock face (0-1439)
@@ -101,11 +109,17 @@
     module.exports = {
       createDayBoundaryPolicy,
       createFixedThresholdPolicy,
-      createNoAlignmentPolicy
+      createNoAlignmentPolicy,
     };
   } else {
     globalThis.createDayBoundaryPolicy = createDayBoundaryPolicy;
     globalThis.createFixedThresholdPolicy = createFixedThresholdPolicy;
     globalThis.createNoAlignmentPolicy = createNoAlignmentPolicy;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(
+  typeof globalThis !== 'undefined'
+    ? globalThis
+    : typeof window !== 'undefined'
+      ? window
+      : this
+);

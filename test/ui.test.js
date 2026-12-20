@@ -27,6 +27,10 @@ const MODULE_SOURCES = {
     path.join(__dirname, '..', 'modules', 'engine.js'),
     'utf8'
   ),
+  airlines: fs.readFileSync(
+    path.join(__dirname, '..', 'modules', 'airlines.js'),
+    'utf8'
+  ),
 };
 
 const SELECT_IDS = new Set([

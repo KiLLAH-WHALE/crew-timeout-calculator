@@ -33,7 +33,7 @@
       footnote,
       maxSkdMinutes,
       maxDutyMinutes,
-      addsOneMinuteOver = true
+      addsOneMinuteOver = true,
     } = config;
 
     /**
@@ -44,9 +44,10 @@
      */
     function calcMaxMins(skdMinutes) {
       // Apply SKD cap if configured
-      const cappedSkd = (maxSkdMinutes !== undefined && maxSkdMinutes !== null)
-        ? Math.min(skdMinutes, maxSkdMinutes)
-        : skdMinutes;
+      const cappedSkd =
+        maxSkdMinutes !== undefined && maxSkdMinutes !== null
+          ? Math.min(skdMinutes, maxSkdMinutes)
+          : skdMinutes;
 
       let raw;
       if (id === 'single_day') {
@@ -90,7 +91,7 @@
         const capM = maxSkdMinutes % 60;
         return {
           capped: maxSkdMinutes,
-          warning: `⚠ SKD capped at ${capH}:${String(capM).padStart(2, '0')} for calculation`
+          warning: `⚠ SKD capped at ${capH}:${String(capM).padStart(2, '0')} for calculation`,
         };
       }
       return { capped: rawSkdMinutes };
@@ -110,13 +111,19 @@
       if (blockMinutes < minBlockMins) {
         const minH = Math.floor(minBlockMins / 60);
         const minM = minBlockMins % 60;
-        return { valid: false, warning: `⚠ Block time must be at least ${minH}:${String(minM).padStart(2, '0')}` };
+        return {
+          valid: false,
+          warning: `⚠ Block time must be at least ${minH}:${String(minM).padStart(2, '0')}`,
+        };
       }
 
       if (blockMinutes > maxBlockMins) {
         const capH = Math.floor(maxBlockMins / 60);
         const capM = maxBlockMins % 60;
-        return { valid: false, warning: `⚠ Block time exceeds ${capH}:${String(capM).padStart(2, '0')} max` };
+        return {
+          valid: false,
+          warning: `⚠ Block time exceeds ${capH}:${String(capM).padStart(2, '0')} max`,
+        };
       }
 
       // Compute effective max duty minutes using capped SKD
@@ -128,7 +135,7 @@
         const limitM = effectiveMaxDutyMins % 60;
         return {
           valid: false,
-          warning: `⚠ Block + release exceeds max duty (${limitH}:${String(limitM).padStart(2, '0')})`
+          warning: `⚠ Block + release exceeds max duty (${limitH}:${String(limitM).padStart(2, '0')})`,
         };
       }
 
@@ -136,18 +143,32 @@
     }
 
     // Metadata getters
-    function getBadge() { return shortBadge; }
-    function getFootnote() { return footnote || null; }
+    function getBadge() {
+      return shortBadge;
+    }
+    function getFootnote() {
+      return footnote || null;
+    }
     function getSkdHelperText() {
       return skdOnly
         ? 'Enter scheduled duty'
         : `Enter scheduled duty day if greater than ${skdThresholdLabel}`;
     }
-    function needsSkdFn() { return needsSkd; }
-    function getSkdThresholdLabelFn() { return skdThresholdLabel; }
-    function addsOneMinuteOverFn() { return addsOneMinuteOver; }
-    function getMaxSkdMinutesFn() { return maxSkdMinutes ?? null; }
-    function getMaxDutyMinutesFn() { return maxDutyMinutes ?? null; }
+    function needsSkdFn() {
+      return needsSkd;
+    }
+    function getSkdThresholdLabelFn() {
+      return skdThresholdLabel;
+    }
+    function addsOneMinuteOverFn() {
+      return addsOneMinuteOver;
+    }
+    function getMaxSkdMinutesFn() {
+      return maxSkdMinutes ?? null;
+    }
+    function getMaxDutyMinutesFn() {
+      return maxDutyMinutes ?? null;
+    }
 
     return {
       calcMaxMins,
@@ -160,7 +181,7 @@
       getSkdThresholdLabel: getSkdThresholdLabelFn,
       addsOneMinuteOver: addsOneMinuteOverFn,
       getMaxSkdMinutes: getMaxSkdMinutesFn,
-      getMaxDutyMinutes: getMaxDutyMinutesFn
+      getMaxDutyMinutes: getMaxDutyMinutesFn,
     };
   }
 
@@ -170,4 +191,10 @@
   } else {
     globalThis.createTripTypeAdapter = createTripTypeAdapter;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(
+  typeof globalThis !== 'undefined'
+    ? globalThis
+    : typeof window !== 'undefined'
+      ? window
+      : this
+);

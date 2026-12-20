@@ -21,7 +21,7 @@
     const m = modMins % 60;
     return {
       clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
-      dayOffset
+      dayOffset,
     };
   }
 
@@ -56,17 +56,19 @@
       tripType,
       timeZone,
       alignmentPolicy,
-      refDate
+      refDate,
     } = input;
 
     // 1. Maximum legal duty limit in minutes (+1 minute over if enabled)
     // The tripType adapter handles SKD capping internally
     const maxExtensionMins = tripType.calcMaxMins(skdMinutes);
-    const totalDutyLimitMins = maxExtensionMins + (tripType.addsOneMinuteOver() ? 1 : 0);
+    const totalDutyLimitMins =
+      maxExtensionMins + (tripType.addsOneMinuteOver() ? 1 : 0);
 
     // 2. Option Off Point in Origin Time Zone:
     //    Check-in + Max Extension + 1 minute over - Last Leg Block - Release
-    const originTimeoutTotalMins = checkInMinutes + totalDutyLimitMins - blockMinutes - releaseMinutes;
+    const originTimeoutTotalMins =
+      checkInMinutes + totalDutyLimitMins - blockMinutes - releaseMinutes;
     const originTimeout = formatClock24(originTimeoutTotalMins);
 
     // 3. Convert to Current Time Zone
@@ -87,7 +89,11 @@
     const checkinClock = ((checkinInCurrentTzMins % 1440) + 1440) % 1440;
 
     // Use alignment policy to determine aligned "now"
-    const alignedNowMins = alignmentPolicy.align(nowMinutes, checkinInCurrentTzMins, finalTimeoutTotalMins);
+    const alignedNowMins = alignmentPolicy.align(
+      nowMinutes,
+      checkinInCurrentTzMins,
+      finalTimeoutTotalMins
+    );
 
     const remainingMins = finalTimeoutTotalMins - alignedNowMins;
 
@@ -107,7 +113,7 @@
       currentTzCode,
       checkinInCurrentTzMins,
       alignedNowMins,
-      remainingMins
+      remainingMins,
     };
   }
 
@@ -117,4 +123,10 @@
   } else {
     globalThis.computeDutyClock = computeDutyClock;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(
+  typeof globalThis !== 'undefined'
+    ? globalThis
+    : typeof window !== 'undefined'
+      ? window
+      : this
+);

@@ -34,6 +34,7 @@ const MODULE_SOURCES = [
   'time-zone',
   'alignment-policy',
   'engine',
+  'airlines',
 ].map((name) =>
   fs.readFileSync(path.join(ROOT, 'modules', `${name}.js`), 'utf8')
 );

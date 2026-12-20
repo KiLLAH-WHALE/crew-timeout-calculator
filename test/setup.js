@@ -7,7 +7,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const MODULE_NAMES = ['trip-type', 'time-zone', 'alignment-policy', 'engine'];
+const MODULE_NAMES = [
+  'trip-type',
+  'time-zone',
+  'alignment-policy',
+  'engine',
+  'airlines',
+];
 
 /**
  * Loads all module sources into a vm sandbox.
@@ -24,7 +30,11 @@ function loadModules(sandbox) {
     vm.runInContext(source, sandbox, { filename: name + '.js' });
     // Capture exports from sandbox global (vm context uses sandbox as global)
     for (const key of Object.keys(sandbox)) {
-      if (!key.startsWith('_') && typeof sandbox[key] === 'function') {
+      const isData = key === 'AIRLINES' || key === 'US_TIMEZONES';
+      if (
+        !key.startsWith('_') &&
+        (typeof sandbox[key] === 'function' || isData)
+      ) {
         exports[key] = sandbox[key];
       }
     }
