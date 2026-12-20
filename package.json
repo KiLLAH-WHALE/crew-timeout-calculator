@@ -5,10 +5,35 @@
   "description": "24-hour duty clock / Option Off Point calculator for flight crew. Zero dependencies; ships as a static page.",
   "license": "MIT",
   "scripts": {
-    "test": "bash scripts/test.sh",
-    "test:raw": "node --test test/"
+    "test": "node --test test/",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check": "npm run lint && npm run test",
+    "prepare": "husky"
   },
   "engines": {
     "node": ">=18"
+  },
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KiLLAH-WHALE/crew-timeout-calculator.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/KiLLAH-WHALE/crew-timeout-calculator/issues"
+  },
+  "homepage": "https://github.com/KiLLAH-WHALE/crew-timeout-calculator#readme",
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^17.15.0",
+    "husky": "^9.0.0",
+    "lint-staged": "^15.0.0",
+    "prettier": "^3.0.0"
   }
 }

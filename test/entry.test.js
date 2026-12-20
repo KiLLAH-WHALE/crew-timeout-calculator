@@ -18,7 +18,9 @@ class FakeInput {
   }
 
   addEventListener(type, handler) {
-    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    if (!this._listeners.has(type)) {
+      this._listeners.set(type, []);
+    }
     this._listeners.get(type).push(handler);
   }
 
@@ -34,18 +36,26 @@ class FakeInput {
       ctrlKey: !!init.ctrlKey,
       metaKey: !!init.metaKey,
       altKey: !!init.altKey,
-      preventDefault() { prevented = true; }
+      preventDefault() {
+        prevented = true;
+      },
     };
-    for (const handler of this._listeners.get('keydown') || []) handler(event);
+    for (const handler of this._listeners.get('keydown') || []) {
+      handler(event);
+    }
     return prevented;
   }
 
   dispatchInput() {
-    for (const handler of this._listeners.get('input') || []) handler({});
+    for (const handler of this._listeners.get('input') || []) {
+      handler({});
+    }
   }
 
   dispatchBlur() {
-    for (const handler of this._listeners.get('blur') || []) handler({});
+    for (const handler of this._listeners.get('blur') || []) {
+      handler({});
+    }
   }
 }
 
@@ -53,16 +63,22 @@ function loadApp() {
   const sandbox = {
     document: { getElementById: () => null, createElement: () => ({}) },
     window: { addEventListener() {} },
-    setInterval() { return 1; },
+    setInterval() {
+      return 1;
+    },
     clearInterval() {},
-    console
+    console,
   };
   vm.createContext(sandbox);
   vm.runInContext(SOURCE, sandbox);
   return sandbox;
 }
 
-const state = (value, start = value.length, end = start) => ({ value, selectionStart: start, selectionEnd: end });
+const state = (value, start = value.length, end = start) => ({
+  value,
+  selectionStart: start,
+  selectionEnd: end,
+});
 
 test('entry reducer: right-to-left digit entry keeps the caret at the end', () => {
   const { Entry } = loadApp();
@@ -76,7 +92,7 @@ test('entry reducer: right-to-left digit entry keeps the caret at the end', () =
     [state('07:30'), '9', '73:09'],
     [state('07:30', 0, 2), '3', '03:30'],
     [state('07:30', 2, 5), '9', '00:79'],
-    [state('07:30', 3, 5), '9', '00:79']
+    [state('07:30', 3, 5), '9', '00:79'],
   ];
 
   for (const [input, key, expected] of cases) {
@@ -102,10 +118,13 @@ test('entry reducer: digit entry sequences and leading-zero handling', () => {
   const zeros = [
     [state(''), '0', '00:00'],
     [state('00:00'), '0', '00:00'],
-    [state('00:00'), '5', '00:05']
+    [state('00:00'), '5', '00:05'],
   ];
   for (const [input, key, expectedValue] of zeros) {
-    assert.strictEqual(Entry.reduceEntry(input, { type: 'digit', key }).value, expectedValue);
+    assert.strictEqual(
+      Entry.reduceEntry(input, { type: 'digit', key }).value,
+      expectedValue
+    );
   }
 });
 
@@ -117,7 +136,7 @@ test('entry reducer: backspace deletes the digit before the caret with the origi
     [state('07:30', 3), '00:30', 1],
     [state('15:14', 5), '01:51', 5],
     [state('00:05', 5), '', 0],
-    [state('07:30', 0), '07:30', 0]
+    [state('07:30', 0), '07:30', 0],
   ];
 
   for (const [input, expectedValue, expectedCaret] of cases) {
@@ -131,12 +150,16 @@ test('entry reducer: backspace deletes the digit before the caret with the origi
 test('entry reducer: backspace selection and select-all', () => {
   const { Entry } = loadApp();
 
-  const selection = Entry.reduceEntry(state('07:30', 2, 5), { type: 'backspace' });
+  const selection = Entry.reduceEntry(state('07:30', 2, 5), {
+    type: 'backspace',
+  });
   assert.strictEqual(selection.value, '00:07');
   assert.strictEqual(selection.selectionStart, 5);
   assert.strictEqual(selection.selectionEnd, 5);
 
-  const selectAll = Entry.reduceEntry(state('07:30', 0, 5), { type: 'backspace' });
+  const selectAll = Entry.reduceEntry(state('07:30', 0, 5), {
+    type: 'backspace',
+  });
   assert.strictEqual(selectAll.value, '');
   assert.strictEqual(selectAll.selectionStart, 0);
   assert.strictEqual(selectAll.selectionEnd, 0);
@@ -149,7 +172,7 @@ test('entry reducer: normalize action formats pasted/normalized digit input', ()
     [state('130', 3), '01:30', 5],
     [state('0000', 4), '00:00', 5],
     [state('07:30', 5), '07:30', 5],
-    [state('abc', 3), '', 0]
+    [state('abc', 3), '', 0],
   ];
 
   for (const [input, expectedValue, expectedCaret] of cases) {
@@ -164,12 +187,32 @@ test('entry blur normalizer: clock and duration policies', () => {
   const { Entry } = loadApp();
 
   const clockCases = [
-    ['730', { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false }, '07:30'],
-    ['07:30', { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false }, '07:30'],
-    ['25:99', { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false }, '23:59'],
-    ['', { kind: 'clock', defaultFormatted: '07:30', allowEmpty: false }, '07:30'],
+    [
+      '730',
+      { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false },
+      '07:30',
+    ],
+    [
+      '07:30',
+      { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false },
+      '07:30',
+    ],
+    [
+      '25:99',
+      { kind: 'clock', defaultFormatted: '00:00', allowEmpty: false },
+      '23:59',
+    ],
+    [
+      '',
+      { kind: 'clock', defaultFormatted: '07:30', allowEmpty: false },
+      '07:30',
+    ],
     ['', { kind: 'clock', defaultFormatted: '07:30', allowEmpty: true }, ''],
-    ['730', { kind: 'clock', defaultFormatted: '07:30', allowEmpty: true }, '07:30']
+    [
+      '730',
+      { kind: 'clock', defaultFormatted: '07:30', allowEmpty: true },
+      '07:30',
+    ],
   ];
 
   for (const [value, policy, expected] of clockCases) {
@@ -181,11 +224,14 @@ test('entry blur normalizer: clock and duration policies', () => {
     ['45', '00:45'],
     ['0', '00:00'],
     ['', ''],
-    ['   ', '']
+    ['   ', ''],
   ];
 
   for (const [value, expected] of durationCases) {
-    assert.strictEqual(Entry.normalizeBlurValue(value, { kind: 'duration' }), expected);
+    assert.strictEqual(
+      Entry.normalizeBlurValue(value, { kind: 'duration' }),
+      expected
+    );
   }
 });
 
@@ -193,13 +239,17 @@ test('entry adapter: digit/backspace/input write reduced values, carets, and sid
   const sandbox = loadApp();
   let recalcs = 0;
   let edits = 0;
-  sandbox.recalculate = () => { recalcs++; };
+  sandbox.recalculate = () => {
+    recalcs++;
+  };
 
   const input = new FakeInput('');
   sandbox.attach24hClockBehavior(input, {
     defaultFormatted: '00:00',
     allowEmpty: true,
-    onManualEdit: () => { edits++; }
+    onManualEdit: () => {
+      edits++;
+    },
   });
 
   assert.strictEqual(input.dispatchKeydown({ key: '5' }), true);

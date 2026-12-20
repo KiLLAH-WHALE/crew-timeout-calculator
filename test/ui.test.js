@@ -11,30 +11,62 @@ const SOURCE = HTML.slice(START, END);
 
 // Load module sources for test environment (vm doesn't execute <script src="...">)
 const MODULE_SOURCES = {
-  'trip-type': fs.readFileSync(path.join(__dirname, '..', 'modules', 'trip-type.js'), 'utf8'),
-  'time-zone': fs.readFileSync(path.join(__dirname, '..', 'modules', 'time-zone.js'), 'utf8'),
-  'alignment-policy': fs.readFileSync(path.join(__dirname, '..', 'modules', 'alignment-policy.js'), 'utf8'),
-  'engine': fs.readFileSync(path.join(__dirname, '..', 'modules', 'engine.js'), 'utf8')
+  'trip-type': fs.readFileSync(
+    path.join(__dirname, '..', 'modules', 'trip-type.js'),
+    'utf8'
+  ),
+  'time-zone': fs.readFileSync(
+    path.join(__dirname, '..', 'modules', 'time-zone.js'),
+    'utf8'
+  ),
+  'alignment-policy': fs.readFileSync(
+    path.join(__dirname, '..', 'modules', 'alignment-policy.js'),
+    'utf8'
+  ),
+  engine: fs.readFileSync(
+    path.join(__dirname, '..', 'modules', 'engine.js'),
+    'utf8'
+  ),
 };
 
-const SELECT_IDS = new Set(['tripTypeSelect', 'originTzSelect', 'currentTzSelect']);
+const SELECT_IDS = new Set([
+  'tripTypeSelect',
+  'originTzSelect',
+  'currentTzSelect',
+]);
 const INITIAL_CLASSES = {
   skdInputContainer: '',
-  tripTypeFootnote: 'hidden'
+  tripTypeFootnote: 'hidden',
 };
 
-const plain = value => JSON.parse(JSON.stringify(value));
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 class FakeClassList {
   constructor(initial) {
-    this.set = new Set(String(initial || '').split(/\s+/).filter(Boolean));
+    this.set = new Set(
+      String(initial || '')
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
-  add(...names) { names.forEach(name => this.set.add(name)); }
-  remove(...names) { names.forEach(name => this.set.delete(name)); }
-  contains(name) { return this.set.has(name); }
-  replace(value) { this.set = new Set(String(value).split(/\s+/).filter(Boolean)); }
-  get value() { return [...this.set].join(' '); }
-  [Symbol.iterator]() { return this.set[Symbol.iterator](); }
+  add(...names) {
+    names.forEach((name) => this.set.add(name));
+  }
+  remove(...names) {
+    names.forEach((name) => this.set.delete(name));
+  }
+  contains(name) {
+    return this.set.has(name);
+  }
+  replace(value) {
+    this.set = new Set(String(value).split(/\s+/).filter(Boolean));
+  }
+  get value() {
+    return [...this.set].join(' ');
+  }
+  [Symbol.iterator]() {
+    return this.set[Symbol.iterator]();
+  }
 }
 
 class FakeElement {
@@ -53,11 +85,19 @@ class FakeElement {
     this.selectionStart = 0;
     this.selectionEnd = 0;
     this.classList = new FakeClassList('');
-    this.style = { setProperty(key, value) { this[key] = value; } };
+    this.style = {
+      setProperty(key, value) {
+        this[key] = value;
+      },
+    };
   }
 
-  get className() { return this.classList.value; }
-  set className(value) { this.classList.replace(value); }
+  get className() {
+    return this.classList.value;
+  }
+  set className(value) {
+    this.classList.replace(value);
+  }
 
   set innerHTML(value) {
     this._innerHTML = value;
@@ -66,23 +106,37 @@ class FakeElement {
       this.value = '';
     }
   }
-  get innerHTML() { return this._innerHTML || ''; }
+  get innerHTML() {
+    return this._innerHTML || '';
+  }
 
   set textContent(value) {
     this._textContent = String(value);
-    if (value === '') this.children = [];
+    if (value === '') {
+      this.children = [];
+    }
   }
   get textContent() {
     return this._textContent !== undefined
       ? this._textContent
-      : this.children.map(child => child.textContent).join('');
+      : this.children.map((child) => child.textContent).join('');
   }
 
-  get selected() { return this._selected; }
+  get selected() {
+    return this._selected;
+  }
   set selected(value) {
     this._selected = !!value;
-    if (this._selected && this.parentNode && this.parentNode.tagName === 'SELECT') {
-      this.parentNode.children.forEach(child => { if (child !== this) child.selected = false; });
+    if (
+      this._selected &&
+      this.parentNode &&
+      this.parentNode.tagName === 'SELECT'
+    ) {
+      this.parentNode.children.forEach((child) => {
+        if (child !== this) {
+          child.selected = false;
+        }
+      });
       this.parentNode.value = this.value;
     }
   }
@@ -91,36 +145,56 @@ class FakeElement {
     child.parentNode = this;
     this.children.push(child);
     if (this.tagName === 'SELECT') {
-      if (this.children.length === 1) this.value = child.value;
-      if (child.selected) this.value = child.value;
+      if (this.children.length === 1) {
+        this.value = child.value;
+      }
+      if (child.selected) {
+        this.value = child.value;
+      }
     }
     return child;
   }
 
-  setAttribute(key, value) { this.attrs[key] = value; }
-  getAttribute(key) { return this.attrs[key]; }
+  setAttribute(key, value) {
+    this.attrs[key] = value;
+  }
+  getAttribute(key) {
+    return this.attrs[key];
+  }
 
   addEventListener(type, handler) {
-    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    if (!this._listeners.has(type)) {
+      this._listeners.set(type, []);
+    }
     this._listeners.get(type).push(handler);
   }
 
   removeEventListener(type, handler) {
     const handlers = this._listeners.get(type) || [];
     const index = handlers.indexOf(handler);
-    if (index >= 0) handlers.splice(index, 1);
+    if (index >= 0) {
+      handlers.splice(index, 1);
+    }
   }
 
   click() {
-    if (this._onclick) this._onclick({ preventDefault() {} });
-    (this._listeners.get('click') || []).forEach(handler => handler({ preventDefault() {} }));
+    if (this._onclick) {
+      this._onclick({ preventDefault() {} });
+    }
+    (this._listeners.get('click') || []).forEach((handler) =>
+      handler({ preventDefault() {} })
+    );
   }
 
-  set onclick(handler) { this._onclick = handler; }
-  get onclick() { return this._onclick; }
+  set onclick(handler) {
+    this._onclick = handler;
+  }
+  get onclick() {
+    return this._onclick;
+  }
 
   dispatch(type, event = {}) {
-    (this._listeners.get(type) || []).forEach(handler => handler(event));
+    (this._listeners.get(type) || []).forEach((handler) => handler(event));
   }
 
   setSelectionRange(start, end) {
@@ -135,18 +209,26 @@ class FakeElement {
       ctrlKey: !!init.ctrlKey,
       metaKey: !!init.metaKey,
       altKey: !!init.altKey,
-      preventDefault() { prevented = true; }
+      preventDefault() {
+        prevented = true;
+      },
     };
-    for (const handler of this._listeners.get('keydown') || []) handler(event);
+    for (const handler of this._listeners.get('keydown') || []) {
+      handler(event);
+    }
     return prevented;
   }
 
   dispatchInput() {
-    for (const handler of this._listeners.get('input') || []) handler({});
+    for (const handler of this._listeners.get('input') || []) {
+      handler({});
+    }
   }
 
   dispatchBlur() {
-    for (const handler of this._listeners.get('blur') || []) handler({});
+    for (const handler of this._listeners.get('blur') || []) {
+      handler({});
+    }
   }
 
   focus() {}
@@ -160,11 +242,15 @@ function makeDocument() {
       if (!els[id]) {
         const tag = SELECT_IDS.has(id) ? 'select' : 'div';
         els[id] = new FakeElement(tag, id);
-        if (INITIAL_CLASSES[id] !== undefined) els[id].className = INITIAL_CLASSES[id];
+        if (INITIAL_CLASSES[id] !== undefined) {
+          els[id].className = INITIAL_CLASSES[id];
+        }
       }
       return els[id];
     },
-    createElement(tag) { return new FakeElement(tag); },
+    createElement(tag) {
+      return new FakeElement(tag);
+    },
     documentElement: root,
     activeElement: null,
     querySelector(selector) {
@@ -176,7 +262,7 @@ function makeDocument() {
         return el;
       }
       return null;
-    }
+    },
   };
   return { document, els, root };
 }
@@ -185,14 +271,20 @@ function loadApp() {
   const { document, els, root } = makeDocument();
   let domReady = null;
   const window = {
-    addEventListener(type, handler) { if (type === 'DOMContentLoaded') domReady = handler; }
+    addEventListener(type, handler) {
+      if (type === 'DOMContentLoaded') {
+        domReady = handler;
+      }
+    },
   };
   const sandbox = {
     document,
     window,
-    setInterval() { return 1; },
+    setInterval() {
+      return 1;
+    },
     clearInterval() {},
-    console
+    console,
   };
   vm.createContext(sandbox);
   // Run module sources first to populate sandbox global with module exports
@@ -204,31 +296,44 @@ function loadApp() {
     sandbox,
     els,
     root,
-    fireDomReady() { if (domReady) domReady(); },
+    fireDomReady() {
+      if (domReady) {
+        domReady();
+      }
+    },
     state: () => vm.runInContext('appState', sandbox),
     airlines: () => vm.runInContext('AIRLINES', sandbox),
-    timeZones: () => vm.runInContext('US_TIMEZONES', sandbox)
+    timeZones: () => vm.runInContext('US_TIMEZONES', sandbox),
   };
 }
 
-const ACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition';
-const INACTIVE_PILL_CLASS = 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition';
-const FUTURE_SLOT_CLASS = 'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
-const SELECTED_RELEASE_CLASS = 'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs';
-const UNSELECTED_RELEASE_CLASS = 'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-white hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
+const ACTIVE_PILL_CLASS =
+  'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition';
+const FUTURE_SLOT_CLASS =
+  'py-1.5 px-2.5 rounded-lg font-mono text-[10px] font-medium text-slate-400/80 flex items-center justify-center border border-dashed border-white/10 select-none';
+const SELECTED_RELEASE_CLASS =
+  'brand-soft-card py-2.5 px-3 rounded-xl text-left border-2 transition shadow-xs';
+const UNSELECTED_RELEASE_CLASS =
+  'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-white hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
 
 test('airline bar: active pill and future slot for the single configured airline', () => {
   const { sandbox, els, airlines } = loadApp();
   sandbox.selectAirline('dorito');
 
   const bar = els.airlineSegmentedBar;
-  assert.strictEqual(bar.className, 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10');
+  assert.strictEqual(
+    bar.className,
+    'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10'
+  );
   assert.strictEqual(bar.children.length, 2);
 
   const pill = bar.children[0];
   assert.strictEqual(pill.tagName, 'BUTTON');
   assert.strictEqual(pill.textContent, 'Dorito');
-  assert.strictEqual(pill.style.backgroundColor, airlines().dorito.colors.pillActiveBg);
+  assert.strictEqual(
+    pill.style.backgroundColor,
+    airlines().dorito.colors.pillActiveBg
+  );
   assert.strictEqual(pill.style.color, airlines().dorito.colors.pillActiveText);
   assert.strictEqual(pill.className, ACTIVE_PILL_CLASS);
 
@@ -250,7 +355,10 @@ test('airline selection: applies theme CSS variables and release-aware labels', 
   assert.strictEqual(root.style['--brand-accent-soft'], colors.accentSoft);
   assert.strictEqual(root.style['--brand-accent-border'], colors.accentBorder);
   assert.strictEqual(root.style['--brand-pill-active-bg'], colors.pillActiveBg);
-  assert.strictEqual(root.style['--brand-pill-active-text'], colors.pillActiveText);
+  assert.strictEqual(
+    root.style['--brand-pill-active-text'],
+    colors.pillActiveText
+  );
 
   assert.strictEqual(els.step3Heading.textContent, 'Last Leg Block & Release');
   assert.strictEqual(els.releaseRequirementLabel.textContent, 'Release Type');
@@ -271,7 +379,10 @@ test('trip type: placeholder selected by default; user must choose trip type', (
   assert.strictEqual(select.children[0].disabled, true);
   assert.strictEqual(select.children[0].hidden, true);
   assert.strictEqual(select.children[0].textContent, 'select trip type');
-  assert.strictEqual(select.children[1].textContent, 'DOM/INTL Single Day Rotation');
+  assert.strictEqual(
+    select.children[1].textContent,
+    'DOM/INTL Single Day Rotation'
+  );
 
   // Badge and helper show placeholder state
   assert.strictEqual(els.activeRuleBadge.textContent, 'Select Trip Type');
@@ -288,7 +399,10 @@ test('trip type: multi-day hides the SKD input and keeps the threshold helper', 
   sandbox.handleTripTypeChange();
 
   assert.strictEqual(els.activeRuleBadge.textContent, 'Max 15:00');
-  assert.strictEqual(els.skdHelperText.textContent, 'Enter scheduled duty day if greater than 15:00');
+  assert.strictEqual(
+    els.skdHelperText.textContent,
+    'Enter scheduled duty day if greater than 15:00'
+  );
   assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
   assert.strictEqual(els.tripTypeFootnote.classList.contains('hidden'), true);
 });
@@ -342,7 +456,10 @@ test('release options: first option selected by default; click reselects and rec
   assert.match(passport.innerHTML, /0:30 — Passport Required/);
   assert.match(passport.innerHTML, /Intl or customs/);
   assert.match(passport.innerHTML, /border-slate-400/);
-  assert.doesNotMatch(passport.innerHTML, /w-1\.5 h-1\.5 rounded-full bg-white/);
+  assert.doesNotMatch(
+    passport.innerHTML,
+    /w-1\.5 h-1\.5 rounded-full bg-white/
+  );
 
   passport.click();
 
@@ -350,7 +467,10 @@ test('release options: first option selected by default; click reselects and rec
   assert.strictEqual(state().selectedReleaseShortName, 'Passport Req');
   assert.strictEqual(grid.children[0].className, UNSELECTED_RELEASE_CLASS);
   assert.strictEqual(grid.children[1].className, SELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Passport Req):');
+  assert.strictEqual(
+    els.mathReleaseLabel.textContent,
+    '- Release (Passport Req):'
+  );
   assert.strictEqual(els.mathReleaseVal.textContent, '-00:30');
 });
 
@@ -364,8 +484,14 @@ test('release options: resets to the airline default when the stored release is 
 
   assert.strictEqual(state().selectedReleaseMins, 15);
   assert.strictEqual(state().selectedReleaseShortName, 'Domestic');
-  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.releaseOptionsGrid.children[1].className, UNSELECTED_RELEASE_CLASS);
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[0].className,
+    SELECTED_RELEASE_CLASS
+  );
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[1].className,
+    UNSELECTED_RELEASE_CLASS
+  );
 });
 
 test('time zone selects: populate origin and current options from US_TIMEZONES', () => {
@@ -378,17 +504,35 @@ test('time zone selects: populate origin and current options from US_TIMEZONES',
   assert.strictEqual(els.currentTzSelect.children.length, zones.length + 1);
   // Values are now IANA identifiers (index 1 is first real zone)
   assert.strictEqual(els.originTzSelect.children[0].value, '');
-  assert.strictEqual(els.originTzSelect.children[0].textContent, 'select origin TZ');
+  assert.strictEqual(
+    els.originTzSelect.children[0].textContent,
+    'select origin TZ'
+  );
   assert.strictEqual(els.originTzSelect.children[1].value, zones[0].iana);
   assert.strictEqual(els.originTzSelect.children[6].value, zones[5].iana);
   assert.strictEqual(els.currentTzSelect.children[0].value, '');
-  assert.strictEqual(els.currentTzSelect.children[0].textContent, 'select current time zone');
+  assert.strictEqual(
+    els.currentTzSelect.children[0].textContent,
+    'select current time zone'
+  );
   // Text content shows DST-aware codes (ET, CT, MT, PT, AKT, HT)
   // In December (standard time), these match the old codes
-  assert.match(els.originTzSelect.children[1].textContent, /ET \(UTC[+-]?\d+\)/);
-  assert.match(els.originTzSelect.children[6].textContent, /HT \(UTC[+-]?\d+\)/);
-  assert.match(els.currentTzSelect.children[1].textContent, /Eastern Time — UTC[+-]?\d+/);
-  assert.match(els.currentTzSelect.children[6].textContent, /Hawaii Time — UTC[+-]?\d+/);
+  assert.match(
+    els.originTzSelect.children[1].textContent,
+    /ET \(UTC[+-]?\d+\)/
+  );
+  assert.match(
+    els.originTzSelect.children[6].textContent,
+    /HT \(UTC[+-]?\d+\)/
+  );
+  assert.match(
+    els.currentTzSelect.children[1].textContent,
+    /Eastern Time — UTC[+-]?\d+/
+  );
+  assert.match(
+    els.currentTzSelect.children[6].textContent,
+    /Hawaii Time — UTC[+-]?\d+/
+  );
 });
 
 test('airline reselection resets trip type to placeholder and release to first option', () => {
@@ -407,8 +551,14 @@ test('airline reselection resets trip type to placeholder and release to first o
   assert.strictEqual(state().selectedReleaseMins, 30);
   assert.strictEqual(state().selectedReleaseShortName, 'Passport Req');
   assert.strictEqual(els.tripTypeSelect.value, '');
-  assert.strictEqual(els.releaseOptionsGrid.children[0].className, UNSELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.releaseOptionsGrid.children[1].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[0].className,
+    UNSELECTED_RELEASE_CLASS
+  );
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[1].className,
+    SELECTED_RELEASE_CLASS
+  );
 
   state().selectedReleaseMins = 999;
   state().selectedReleaseShortName = 'Bogus';
@@ -416,8 +566,14 @@ test('airline reselection resets trip type to placeholder and release to first o
 
   assert.strictEqual(state().selectedReleaseMins, 15);
   assert.strictEqual(state().selectedReleaseShortName, 'Domestic');
-  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.releaseOptionsGrid.children[1].className, UNSELECTED_RELEASE_CLASS);
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[0].className,
+    SELECTED_RELEASE_CLASS
+  );
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[1].className,
+    UNSELECTED_RELEASE_CLASS
+  );
 });
 
 test('DOMContentLoaded: initializes controls and wires change/click handlers', () => {
@@ -425,14 +581,20 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
   fireDomReady();
 
   assert.strictEqual(els.airlineSegmentedBar.children[0].textContent, 'Dorito');
-  assert.strictEqual(els.airlineSegmentedBar.children[1].textContent, '+ More Airlines Soon');
+  assert.strictEqual(
+    els.airlineSegmentedBar.children[1].textContent,
+    '+ More Airlines Soon'
+  );
   // No trip type selected by default - placeholder is shown
   assert.strictEqual(els.tripTypeSelect.value, '');
   assert.strictEqual(els.tripTypeSelect.children.length, 6); // 5 trip types + 1 placeholder
   assert.strictEqual(els.activeRuleBadge.textContent, 'Select Trip Type');
   assert.strictEqual(els.skdInputContainer.classList.contains('hidden'), true);
   assert.strictEqual(els.releaseOptionsGrid.children.length, 2);
-  assert.strictEqual(els.releaseOptionsGrid.children[0].className, SELECTED_RELEASE_CLASS);
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[0].className,
+    SELECTED_RELEASE_CLASS
+  );
   assert.strictEqual(els.originTzSelect.children.length, 7); // 6 time zones + 1 placeholder
   assert.strictEqual(els.currentTzSelect.children.length, 7); // 6 time zones + 1 placeholder
 
@@ -454,9 +616,18 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
 
   // Release click through the wired click listener
   els.releaseOptionsGrid.children[1].click();
-  assert.strictEqual(els.releaseOptionsGrid.children[0].className, UNSELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.releaseOptionsGrid.children[1].className, SELECTED_RELEASE_CLASS);
-  assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Passport Req):');
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[0].className,
+    UNSELECTED_RELEASE_CLASS
+  );
+  assert.strictEqual(
+    els.releaseOptionsGrid.children[1].className,
+    SELECTED_RELEASE_CLASS
+  );
+  assert.strictEqual(
+    els.mathReleaseLabel.textContent,
+    '- Release (Passport Req):'
+  );
 });
 
 test('UI transitions: airline selection, trip type validation, and release selection/reset', () => {
@@ -467,20 +638,38 @@ test('UI transitions: airline selection, trip type validation, and release selec
     activeAirlineId: 'dorito',
     selectedTripTypeId: 'single_day',
     selectedReleaseMins: 15,
-    selectedReleaseShortName: 'Domestic'
+    selectedReleaseShortName: 'Domestic',
   };
 
-  assert.strictEqual(UI.selectAirlineTransition(base, 'unknown', airlines()), base);
-  assert.deepStrictEqual(plain(UI.selectAirlineTransition(base, 'dorito', airlines())), { ...base });
+  assert.strictEqual(
+    UI.selectAirlineTransition(base, 'unknown', airlines()),
+    base
+  );
+  assert.deepStrictEqual(
+    plain(UI.selectAirlineTransition(base, 'dorito', airlines())),
+    { ...base }
+  );
 
-  assert.strictEqual(UI.tripTypeTransition(base, d, 'multi_day').selectedTripTypeId, 'multi_day');
-  assert.strictEqual(UI.tripTypeTransition(base, d, 'unknown').selectedTripTypeId, 'single_day');
+  assert.strictEqual(
+    UI.tripTypeTransition(base, d, 'multi_day').selectedTripTypeId,
+    'multi_day'
+  );
+  assert.strictEqual(
+    UI.tripTypeTransition(base, d, 'unknown').selectedTripTypeId,
+    'single_day'
+  );
 
   assert.strictEqual(UI.releaseTransition(base, d, 30).selectedReleaseMins, 30);
-  assert.strictEqual(UI.releaseTransition(base, d, 30).selectedReleaseShortName, 'Passport Req');
+  assert.strictEqual(
+    UI.releaseTransition(base, d, 30).selectedReleaseShortName,
+    'Passport Req'
+  );
   assert.strictEqual(UI.releaseTransition(base, d, 999), base);
 
-  const reset = UI.releaseResetTransition({ ...base, selectedReleaseMins: 999 }, d);
+  const reset = UI.releaseResetTransition(
+    { ...base, selectedReleaseMins: 999 },
+    d
+  );
   assert.strictEqual(reset.selectedReleaseMins, 15);
   assert.strictEqual(reset.selectedReleaseShortName, 'Domestic');
   assert.strictEqual(UI.releaseResetTransition(base, d), base);
@@ -494,11 +683,14 @@ test('UI view models: airline bar, trip type, release, and time zone projections
     activeAirlineId: 'dorito',
     selectedTripTypeId: 'multi_day',
     selectedReleaseMins: 30,
-    selectedReleaseShortName: 'Passport Req'
+    selectedReleaseShortName: 'Passport Req',
   };
 
   const bar = UI.airlineBarView(airlines(), state);
-  assert.strictEqual(bar.className, 'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10');
+  assert.strictEqual(
+    bar.className,
+    'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10'
+  );
   assert.strictEqual(bar.buttons[0].isSelected, true);
   assert.strictEqual(bar.buttons[0].backgroundColor, d.colors.pillActiveBg);
   assert.strictEqual(bar.buttons[0].color, d.colors.pillActiveText);
@@ -509,7 +701,7 @@ test('UI view models: airline bar, trip type, release, and time zone projections
     step3Heading: 'Last Leg Block & Release',
     releaseRequirementLabel: 'Release Type',
     currentTzHelper: 'current timezone',
-    reportTerm: 'Report Time'
+    reportTerm: 'Report Time',
   });
 
   const tripOptions = UI.tripTypeOptions(d, 'exception_single');
@@ -517,13 +709,15 @@ test('UI view models: airline bar, trip type, release, and time zone projections
   assert.strictEqual(tripOptions.length, 5);
   assert.strictEqual(tripOptions[2].selected, true); // exception_single is at index 2
 
-  const exceptionTrip = d.tripTypes.find(trip => trip.id === 'exception_single');
+  const exceptionTrip = d.tripTypes.find(
+    (trip) => trip.id === 'exception_single'
+  );
   assert.deepStrictEqual(plain(UI.tripTypeView(d, exceptionTrip)), {
     activeRuleBadge: 'Max SKD+2:00',
     skdHelperText: 'Enter scheduled duty',
     skdContainerHidden: false,
     footnoteText: exceptionTrip.footnote,
-    footnoteHidden: false
+    footnoteHidden: false,
   });
 
   const releases = UI.releaseOptionsView(d, state);
@@ -533,7 +727,10 @@ test('UI view models: airline bar, trip type, release, and time zone projections
   assert.strictEqual(releases.buttons[1].isSelected, true);
   assert.match(releases.buttons[1].innerHTML, /Passport Required/);
 
-  const invalidRelease = UI.releaseOptionsView(d, { ...state, selectedReleaseMins: 999 });
+  const invalidRelease = UI.releaseOptionsView(d, {
+    ...state,
+    selectedReleaseMins: 999,
+  });
   assert.strictEqual(invalidRelease.selectedReleaseMins, 15);
   assert.strictEqual(invalidRelease.buttons[0].isSelected, true);
 
@@ -555,7 +752,7 @@ function receiptResult(overrides = {}) {
     originTzCode: 'EST',
     currentTzCode: 'PST',
     remainingMins: 156,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -565,40 +762,50 @@ const receiptContext = {
   releaseMinutes: 15,
   tripShortBadge: 'Max 15:00 or SKD+2:00',
   releaseTerm: 'Release',
-  selectedReleaseShortName: 'Domestic'
+  selectedReleaseShortName: 'Domestic',
 };
 
 const GREEN_STATUS = {
   tier: 'green',
   headerText: 'TIME REMAINING',
-  bannerClassName: 'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+  bannerClassName:
+    'bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
   bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
   dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
   dotStyle: { backgroundColor: '' },
-  pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
-  pillStyle: { backgroundColor: '', color: '' }
+  pillClassName:
+    'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+  pillStyle: { backgroundColor: '', color: '' },
 };
 
 const YELLOW_STATUS = {
   tier: 'yellow',
   headerText: 'CAUTION // TIME REMAINING',
-  bannerClassName: 'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200',
-  bannerStyle: { backgroundColor: '#FFFBEB', borderColor: '#F59E0B', color: '#92400E' },
+  bannerClassName:
+    'px-4 py-2.5 flex items-center justify-between border-b-2 transition-colors duration-200',
+  bannerStyle: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#F59E0B',
+    color: '#92400E',
+  },
   dotClassName: 'w-2.5 h-2.5 rounded-full animate-pulse',
   dotStyle: { backgroundColor: '#D97706' },
-  pillClassName: 'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs',
-  pillStyle: { backgroundColor: '#F59E0B', color: '#FFFFFF' }
+  pillClassName:
+    'font-mono text-sm font-extrabold px-3 py-0.5 rounded-full tabular-nums shadow-xs',
+  pillStyle: { backgroundColor: '#F59E0B', color: '#FFFFFF' },
 };
 
 const RED_STATUS = {
   tier: 'red',
   headerText: 'OVER MAX // DUTY EXCEEDED',
-  bannerClassName: 'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
+  bannerClassName:
+    'bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between border-b border-transparent transition-colors duration-200',
   bannerStyle: { backgroundColor: '', borderColor: '', color: '' },
   dotClassName: 'w-2.5 h-2.5 rounded-full bg-white animate-pulse',
   dotStyle: { backgroundColor: '' },
-  pillClassName: 'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
-  pillStyle: { backgroundColor: '', color: '' }
+  pillClassName:
+    'font-mono text-sm font-extrabold bg-black/25 px-3 py-0.5 rounded-full tabular-nums',
+  pillStyle: { backgroundColor: '', color: '' },
 };
 
 test('receipt view: primary outputs and exact audit lines', () => {
@@ -617,7 +824,7 @@ test('receipt view: primary outputs and exact audit lines', () => {
     releaseValue: '-00:15',
     originTimeout: '22:16 EST',
     tzShift: '-3h (EST → PST)',
-    finalTimeout: '19:16 PST'
+    finalTimeout: '19:16 PST',
   });
 });
 
@@ -629,20 +836,38 @@ test('receipt view: status tier boundaries and exact presentation tokens', () =>
     { remainingMins: 30, pillText: 'T-00:30', status: YELLOW_STATUS },
     { remainingMins: 1, pillText: 'T-00:01', status: YELLOW_STATUS },
     { remainingMins: 0, pillText: '0:00 OVER MAX', status: RED_STATUS },
-    { remainingMins: -34, pillText: '0:34 OVER MAX', status: RED_STATUS }
+    { remainingMins: -34, pillText: '0:34 OVER MAX', status: RED_STATUS },
   ];
 
   for (const testCase of cases) {
-    const view = UI.receiptView(receiptResult({ remainingMins: testCase.remainingMins }), receiptContext);
+    const view = UI.receiptView(
+      receiptResult({ remainingMins: testCase.remainingMins }),
+      receiptContext
+    );
     assert.strictEqual(view.status.tier, testCase.status.tier);
     assert.strictEqual(view.status.headerText, testCase.status.headerText);
     assert.strictEqual(view.status.pillText, testCase.pillText);
-    assert.strictEqual(view.status.bannerClassName, testCase.status.bannerClassName);
-    assert.deepStrictEqual(plain(view.status.bannerStyle), testCase.status.bannerStyle);
+    assert.strictEqual(
+      view.status.bannerClassName,
+      testCase.status.bannerClassName
+    );
+    assert.deepStrictEqual(
+      plain(view.status.bannerStyle),
+      testCase.status.bannerStyle
+    );
     assert.strictEqual(view.status.dotClassName, testCase.status.dotClassName);
-    assert.deepStrictEqual(plain(view.status.dotStyle), testCase.status.dotStyle);
-    assert.strictEqual(view.status.pillClassName, testCase.status.pillClassName);
-    assert.deepStrictEqual(plain(view.status.pillStyle), testCase.status.pillStyle);
+    assert.deepStrictEqual(
+      plain(view.status.dotStyle),
+      testCase.status.dotStyle
+    );
+    assert.strictEqual(
+      view.status.pillClassName,
+      testCase.status.pillClassName
+    );
+    assert.deepStrictEqual(
+      plain(view.status.pillStyle),
+      testCase.status.pillStyle
+    );
   }
 });
 
@@ -650,14 +875,31 @@ test('receipt view: day rollover badge text and exact class tokens', () => {
   const { sandbox } = loadApp();
   const UI = sandbox.UI;
   const cases = [
-    { dayOffset: 0, text: 'Same Duty Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200' },
-    { dayOffset: 1, text: '+1d Next Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300' },
-    { dayOffset: -1, text: '-1d Prev Day', className: 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200' }
+    {
+      dayOffset: 0,
+      text: 'Same Duty Day',
+      className:
+        'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200',
+    },
+    {
+      dayOffset: 1,
+      text: '+1d Next Day',
+      className:
+        'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300',
+    },
+    {
+      dayOffset: -1,
+      text: '-1d Prev Day',
+      className:
+        'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200',
+    },
   ];
 
   for (const testCase of cases) {
     const view = UI.receiptView(
-      receiptResult({ finalTimeout: { clock: '12:46', dayOffset: testCase.dayOffset } }),
+      receiptResult({
+        finalTimeout: { clock: '12:46', dayOffset: testCase.dayOffset },
+      }),
       receiptContext
     );
     assert.strictEqual(view.dayRolloverBadge.text, testCase.text);
@@ -668,12 +910,36 @@ test('receipt view: day rollover badge text and exact class tokens', () => {
 test('receipt view: time zone shift badge', () => {
   const { sandbox } = loadApp();
   const UI = sandbox.UI;
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 0 }), receiptContext).tzShiftBadge.text, 'Same TZ (0h)');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -180 }), receiptContext).tzShiftBadge.text, '-3h behind');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 120 }), receiptContext).tzShiftBadge.text, '+2h ahead');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -30 }), receiptContext).tzShiftBadge.text, '-30m behind');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: 90 }), receiptContext).tzShiftBadge.text, '+1h 30m ahead');
-  assert.strictEqual(UI.receiptView(receiptResult({ tzShiftMinutes: -45 }), receiptContext).tzShiftBadge.text, '-45m behind');
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: 0 }), receiptContext)
+      .tzShiftBadge.text,
+    'Same TZ (0h)'
+  );
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: -180 }), receiptContext)
+      .tzShiftBadge.text,
+    '-3h behind'
+  );
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: 120 }), receiptContext)
+      .tzShiftBadge.text,
+    '+2h ahead'
+  );
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: -30 }), receiptContext)
+      .tzShiftBadge.text,
+    '-30m behind'
+  );
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: 90 }), receiptContext)
+      .tzShiftBadge.text,
+    '+1h 30m ahead'
+  );
+  assert.strictEqual(
+    UI.receiptView(receiptResult({ tzShiftMinutes: -45 }), receiptContext)
+      .tzShiftBadge.text,
+    '-45m behind'
+  );
 });
 
 test('receipt view: pure and deterministic', () => {
@@ -694,20 +960,26 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
     activeAirlineId: 'dorito',
     selectedTripTypeId: 'single_day',
     selectedReleaseMins: 15,
-    selectedReleaseShortName: 'Domestic'
+    selectedReleaseShortName: 'Domestic',
   };
 
-  const setInputs = values => {
+  const setInputs = (values) => {
     for (const [id, value] of Object.entries(values)) {
-      if (!els[id]) els[id] = new FakeElement(SELECT_IDS.has(id) ? 'select' : 'div', id);
+      if (!els[id]) {
+        els[id] = new FakeElement(SELECT_IDS.has(id) ? 'select' : 'div', id);
+      }
       els[id].value = value;
     }
   };
 
   // Use IANA zones (new format). In December (standard time), these are EST/PST.
   setInputs({
-    checkinInput: '07:30', skdDutyInput: '', lastBlockInput: '',
-    originTzSelect: 'America/New_York', currentTzSelect: 'America/Los_Angeles', nowTimeInput: '16:40'
+    checkinInput: '07:30',
+    skdDutyInput: '',
+    lastBlockInput: '',
+    originTzSelect: 'America/New_York',
+    currentTzSelect: 'America/Los_Angeles',
+    nowTimeInput: '16:40',
   });
   T.recalculate(state);
   assert.strictEqual(els.timeoutClockOutput.textContent, '19:16');
@@ -719,13 +991,22 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
   assert.strictEqual(els.statusDot.className, GREEN_STATUS.dotClassName);
   assert.strictEqual(els.statusDot.style.backgroundColor, '');
   assert.strictEqual(els.statusHeaderText.textContent, 'TIME REMAINING');
-  assert.strictEqual(els.statusCountdownPill.className, GREEN_STATUS.pillClassName);
+  assert.strictEqual(
+    els.statusCountdownPill.className,
+    GREEN_STATUS.pillClassName
+  );
   assert.strictEqual(els.statusCountdownPill.textContent, 'T-2:36');
   assert.strictEqual(els.dayRolloverBadge.textContent, 'Same Duty Day');
-  assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200');
+  assert.strictEqual(
+    els.dayRolloverBadge.className,
+    'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200'
+  );
   assert.strictEqual(els.tzShiftBadge.textContent, '-3h behind');
   assert.strictEqual(els.mathCheckin.textContent, '07:30 EST');
-  assert.strictEqual(els.mathLimitLabel.textContent, '+ Limit (Max 15:00 or SKD+2:00):');
+  assert.strictEqual(
+    els.mathLimitLabel.textContent,
+    '+ Limit (Max 15:00 or SKD+2:00):'
+  );
   assert.strictEqual(els.mathLimitVal.textContent, '+15:00');
   assert.strictEqual(els.mathBlockVal.textContent, '-00:00');
   assert.strictEqual(els.mathReleaseLabel.textContent, '- Release (Domestic):');
@@ -742,8 +1023,14 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
   assert.strictEqual(els.statusBanner.style.color, '#92400E');
   assert.strictEqual(els.statusDot.className, YELLOW_STATUS.dotClassName);
   assert.strictEqual(els.statusDot.style.backgroundColor, '#D97706');
-  assert.strictEqual(els.statusHeaderText.textContent, 'CAUTION // TIME REMAINING');
-  assert.strictEqual(els.statusCountdownPill.className, YELLOW_STATUS.pillClassName);
+  assert.strictEqual(
+    els.statusHeaderText.textContent,
+    'CAUTION // TIME REMAINING'
+  );
+  assert.strictEqual(
+    els.statusCountdownPill.className,
+    YELLOW_STATUS.pillClassName
+  );
   assert.strictEqual(els.statusCountdownPill.style.backgroundColor, '#F59E0B');
   assert.strictEqual(els.statusCountdownPill.style.color, '#FFFFFF');
   assert.strictEqual(els.statusCountdownPill.textContent, 'T-00:06');
@@ -754,21 +1041,32 @@ test('adapter recalculate: receipt/status view-model writes exact classes and au
   assert.strictEqual(els.statusBanner.style.backgroundColor, '');
   assert.strictEqual(els.statusDot.className, RED_STATUS.dotClassName);
   assert.strictEqual(els.statusDot.style.backgroundColor, '');
-  assert.strictEqual(els.statusHeaderText.textContent, 'OVER MAX // DUTY EXCEEDED');
-  assert.strictEqual(els.statusCountdownPill.className, RED_STATUS.pillClassName);
+  assert.strictEqual(
+    els.statusHeaderText.textContent,
+    'OVER MAX // DUTY EXCEEDED'
+  );
+  assert.strictEqual(
+    els.statusCountdownPill.className,
+    RED_STATUS.pillClassName
+  );
   assert.strictEqual(els.statusCountdownPill.style.backgroundColor, '');
   assert.strictEqual(els.statusCountdownPill.style.color, '');
   assert.strictEqual(els.statusCountdownPill.textContent, '0:04 OVER MAX');
 
   // Use IANA zones (new format). In standard time, America/New_York is EST.
   setInputs({
-    checkinInput: '22:00', nowTimeInput: '01:00',
-    originTzSelect: 'America/New_York', currentTzSelect: 'America/New_York'
+    checkinInput: '22:00',
+    nowTimeInput: '01:00',
+    originTzSelect: 'America/New_York',
+    currentTzSelect: 'America/New_York',
   });
   T.recalculate(state);
   assert.strictEqual(els.timeoutClockOutput.textContent, '12:46');
   assert.strictEqual(els.dayRolloverBadge.textContent, '+1d Next Day');
-  assert.strictEqual(els.dayRolloverBadge.className, 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300');
+  assert.strictEqual(
+    els.dayRolloverBadge.className,
+    'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300'
+  );
   assert.match(els.mathOriginTimeout.textContent, /12:46 (EST|EDT)/);
   assert.match(els.mathFinalTimeout.textContent, /12:46 (EST|EDT)/);
 });

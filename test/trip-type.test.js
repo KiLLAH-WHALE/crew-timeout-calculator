@@ -1,22 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const { createTestSandbox } = require('./setup.js');
 
-// Load the module - supports both browser (globalThis) and Node (require)
-let createTripTypeAdapter;
-try {
-  const mod = require('../modules/trip-type.js');
-  createTripTypeAdapter = mod.createTripTypeAdapter;
-} catch {
-  // Browser-like loading for test environment
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const vm = require('node:vm');
-  const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'modules', 'trip-type.js'), 'utf8');
-  const sandbox = { globalThis: {} };
-  vm.createContext(sandbox);
-  vm.runInContext(SOURCE, sandbox);
-  createTripTypeAdapter = sandbox.globalThis.createTripTypeAdapter;
-}
+// Load module via shared setup
+const sandbox = createTestSandbox();
+const createTripTypeAdapter = sandbox.createTripTypeAdapter;
 
 // Test data: Dorito trip type configs from AIRLINES
 const DORITO_TRIP_TYPES = {
@@ -26,11 +14,11 @@ const DORITO_TRIP_TYPES = {
     shortBadge: 'Max 15:00 or SKD+2:00',
     needsSkd: true,
     skdOnly: false,
-    skdThresholdLabel: '15:00',
+    skdThresholdLabel: '13:00',
     footnote: '',
     maxSkdMinutes: 16 * 60,
     maxDutyMinutes: 17 * 60,
-    addsOneMinuteOver: true
+    addsOneMinuteOver: true,
   },
   multi_day: {
     id: 'multi_day',
@@ -41,7 +29,7 @@ const DORITO_TRIP_TYPES = {
     skdThresholdLabel: '15:00',
     footnote: '',
     maxDutyMinutes: 15 * 60,
-    addsOneMinuteOver: true
+    addsOneMinuteOver: true,
   },
   exception_single: {
     id: 'exception_single',
@@ -50,10 +38,11 @@ const DORITO_TRIP_TYPES = {
     needsSkd: true,
     skdOnly: true,
     skdThresholdLabel: '16:00',
-    footnote: '*Exception Markets: Rotations identified pre-month in the bid packet that can be flown within one duty period due to market frequency or security issues (e.g., JFK-GEO-JFK).',
+    footnote:
+      '*Exception Markets: Rotations identified pre-month in the bid packet that can be flown within one duty period due to market frequency or security issues (e.g., JFK-GEO-JFK).',
     maxSkdMinutes: 16 * 60,
     maxDutyMinutes: 18 * 60,
-    addsOneMinuteOver: true
+    addsOneMinuteOver: true,
   },
   transoceanic: {
     id: 'transoceanic',
@@ -61,11 +50,11 @@ const DORITO_TRIP_TYPES = {
     shortBadge: 'Max 16:00 or SKD+3:00',
     needsSkd: true,
     skdOnly: false,
-    skdThresholdLabel: '16:00',
+    skdThresholdLabel: '13:00',
     footnote: '',
     maxSkdMinutes: 18 * 60,
     maxDutyMinutes: 19 * 60,
-    addsOneMinuteOver: true
+    addsOneMinuteOver: true,
   },
   transoceanic_ulr: {
     id: 'transoceanic_ulr',
@@ -77,8 +66,8 @@ const DORITO_TRIP_TYPES = {
     footnote: '',
     maxSkdMinutes: 18 * 60,
     maxDutyMinutes: 19 * 60,
-    addsOneMinuteOver: true
-  }
+    addsOneMinuteOver: true,
+  },
 };
 
 test('TripTypeModule: createTripTypeAdapter factory exists', () => {
@@ -227,9 +216,12 @@ test('TripTypeAdapter: metadata getters', () => {
   const adapter = createTripTypeAdapter(DORITO_TRIP_TYPES.single_day);
   assert.strictEqual(adapter.getBadge(), 'Max 15:00 or SKD+2:00');
   assert.strictEqual(adapter.getFootnote(), null); // empty footnote returns null
-  assert.strictEqual(adapter.getSkdHelperText(), 'Enter scheduled duty day if greater than 15:00');
+  assert.strictEqual(
+    adapter.getSkdHelperText(),
+    'Enter scheduled duty day if greater than 13:00'
+  );
   assert.strictEqual(adapter.needsSkd(), true);
-  assert.strictEqual(adapter.getSkdThresholdLabel(), '15:00');
+  assert.strictEqual(adapter.getSkdThresholdLabel(), '13:00');
   assert.strictEqual(adapter.addsOneMinuteOver(), true);
   assert.strictEqual(adapter.getMaxSkdMinutes(), 16 * 60);
   assert.strictEqual(adapter.getMaxDutyMinutes(), 17 * 60);
@@ -239,7 +231,10 @@ test('TripTypeAdapter: multi_day metadata', () => {
   const adapter = createTripTypeAdapter(DORITO_TRIP_TYPES.multi_day);
   assert.strictEqual(adapter.getBadge(), 'Max 15:00');
   assert.strictEqual(adapter.getFootnote(), null); // empty footnote returns null
-  assert.strictEqual(adapter.getSkdHelperText(), 'Enter scheduled duty day if greater than 15:00');
+  assert.strictEqual(
+    adapter.getSkdHelperText(),
+    'Enter scheduled duty day if greater than 15:00'
+  );
   assert.strictEqual(adapter.needsSkd(), false);
   assert.strictEqual(adapter.getSkdThresholdLabel(), '15:00');
   assert.strictEqual(adapter.addsOneMinuteOver(), true);
@@ -263,7 +258,10 @@ test('TripTypeAdapter: exception_single metadata', () => {
 test('TripTypeAdapter: transoceanic metadata', () => {
   const adapter = createTripTypeAdapter(DORITO_TRIP_TYPES.transoceanic);
   assert.strictEqual(adapter.getBadge(), 'Max 16:00 or SKD+3:00');
-  assert.strictEqual(adapter.getSkdHelperText(), 'Enter scheduled duty day if greater than 16:00');
+  assert.strictEqual(
+    adapter.getSkdHelperText(),
+    'Enter scheduled duty day if greater than 13:00'
+  );
   assert.strictEqual(adapter.needsSkd(), true);
   assert.strictEqual(adapter.getMaxSkdMinutes(), 18 * 60);
   assert.strictEqual(adapter.getMaxDutyMinutes(), 19 * 60);

@@ -1,20 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const { createTestSandbox } = require('./setup.js');
 
-let createTimeZoneAdapter;
-try {
-  const mod = require('../modules/time-zone.js');
-  createTimeZoneAdapter = mod.createTimeZoneAdapter;
-} catch {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const vm = require('node:vm');
-  const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'modules', 'time-zone.js'), 'utf8');
-  const sandbox = { globalThis: {} };
-  vm.createContext(sandbox);
-  vm.runInContext(SOURCE, sandbox);
-  createTimeZoneAdapter = sandbox.globalThis.createTimeZoneAdapter;
-}
+// Load module via shared setup
+const sandbox = createTestSandbox();
+const createTimeZoneAdapter = sandbox.createTimeZoneAdapter;
 
 // US_TIMEZONES from the app
 const US_TIMEZONES = [
@@ -23,7 +13,7 @@ const US_TIMEZONES = [
   { code: 'MT', name: 'Mountain Time', iana: 'America/Denver' },
   { code: 'PT', name: 'Pacific Time', iana: 'America/Los_Angeles' },
   { code: 'AKT', name: 'Alaska Time', iana: 'America/Anchorage' },
-  { code: 'HT', name: 'Hawaii Time', iana: 'Pacific/Honolulu' }
+  { code: 'HT', name: 'Hawaii Time', iana: 'Pacific/Honolulu' },
 ];
 
 test('TimeZoneModule: createTimeZoneAdapter factory exists', () => {
@@ -35,12 +25,30 @@ test('TimeZoneAdapter: getOffsetMinutes returns offset in minutes for IANA zone'
   const refDate = new Date('2026-01-15'); // Winter (standard time)
 
   // In January, EST = UTC-5, CST = UTC-6, MST = UTC-7, PST = UTC-8, AKST = UTC-9, HST = UTC-10
-  assert.strictEqual(adapter.getOffsetMinutes('America/New_York', refDate), -5 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Chicago', refDate), -6 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Denver', refDate), -7 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Los_Angeles', refDate), -8 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Anchorage', refDate), -9 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('Pacific/Honolulu', refDate), -10 * 60);
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/New_York', refDate),
+    -5 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Chicago', refDate),
+    -6 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Denver', refDate),
+    -7 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Los_Angeles', refDate),
+    -8 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Anchorage', refDate),
+    -9 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('Pacific/Honolulu', refDate),
+    -10 * 60
+  );
 });
 
 test('TimeZoneAdapter: getOffsetMinutes handles DST (summer)', () => {
@@ -48,12 +56,30 @@ test('TimeZoneAdapter: getOffsetMinutes handles DST (summer)', () => {
   const refDate = new Date('2026-07-15'); // Summer (DST)
 
   // In July, EDT = UTC-4, CDT = UTC-5, MDT = UTC-6, PDT = UTC-7, AKDT = UTC-8, HST = UTC-10 (no DST)
-  assert.strictEqual(adapter.getOffsetMinutes('America/New_York', refDate), -4 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Chicago', refDate), -5 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Denver', refDate), -6 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Los_Angeles', refDate), -7 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('America/Anchorage', refDate), -8 * 60);
-  assert.strictEqual(adapter.getOffsetMinutes('Pacific/Honolulu', refDate), -10 * 60);
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/New_York', refDate),
+    -4 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Chicago', refDate),
+    -5 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Denver', refDate),
+    -6 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Los_Angeles', refDate),
+    -7 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('America/Anchorage', refDate),
+    -8 * 60
+  );
+  assert.strictEqual(
+    adapter.getOffsetMinutes('Pacific/Honolulu', refDate),
+    -10 * 60
+  );
 });
 
 test('TimeZoneAdapter: getCode returns display code for IANA zone', () => {
@@ -82,36 +108,60 @@ test('TimeZoneAdapter: getCode returns DST code in summer', () => {
 
 test('TimeZoneAdapter: formatShift handles whole hours', () => {
   const adapter = createTimeZoneAdapter(US_TIMEZONES);
-  assert.deepStrictEqual(adapter.formatShift(0), { text: 'Same TZ (0h)', isZero: true });
-  assert.deepStrictEqual(adapter.formatShift(180), { text: '+3h ahead', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(-180), { text: '-3h behind', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(360), { text: '+6h ahead', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(-360), { text: '-6h behind', isZero: false });
+  const r0 = adapter.formatShift(0);
+  assert.strictEqual(r0.text, 'Same TZ (0h)');
+  assert.strictEqual(r0.isZero, true);
+  const r180 = adapter.formatShift(180);
+  assert.strictEqual(r180.text, '+3h ahead');
+  assert.strictEqual(r180.isZero, false);
+  const rm180 = adapter.formatShift(-180);
+  assert.strictEqual(rm180.text, '-3h behind');
+  assert.strictEqual(rm180.isZero, false);
+  const r360 = adapter.formatShift(360);
+  assert.strictEqual(r360.text, '+6h ahead');
+  assert.strictEqual(r360.isZero, false);
+  const rm360 = adapter.formatShift(-360);
+  assert.strictEqual(rm360.text, '-6h behind');
+  assert.strictEqual(rm360.isZero, false);
 });
 
 test('TimeZoneAdapter: formatShift handles fractional minutes (issue #7)', () => {
   const adapter = createTimeZoneAdapter(US_TIMEZONES);
   // Only show whole hours if exact, otherwise show hours and minutes
-  assert.deepStrictEqual(adapter.formatShift(30), { text: '+30m ahead', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(-30), { text: '-30m behind', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(90), { text: '+1h 30m ahead', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(-90), { text: '-1h 30m behind', isZero: false });
-  assert.deepStrictEqual(adapter.formatShift(45), { text: '+45m ahead', isZero: false });
+  const r30 = adapter.formatShift(30);
+  assert.strictEqual(r30.text, '+30m ahead');
+  assert.strictEqual(r30.isZero, false);
+  const rm30 = adapter.formatShift(-30);
+  assert.strictEqual(rm30.text, '-30m behind');
+  assert.strictEqual(rm30.isZero, false);
+  const r90 = adapter.formatShift(90);
+  assert.strictEqual(r90.text, '+1h 30m ahead');
+  assert.strictEqual(r90.isZero, false);
+  const rm90 = adapter.formatShift(-90);
+  assert.strictEqual(rm90.text, '-1h 30m behind');
+  assert.strictEqual(rm90.isZero, false);
+  const r45 = adapter.formatShift(45);
+  assert.strictEqual(r45.text, '+45m ahead');
+  assert.strictEqual(r45.isZero, false);
 });
-
-
 
 test('TimeZoneAdapter: getKnownZones returns all zones', () => {
   const adapter = createTimeZoneAdapter(US_TIMEZONES);
   const zones = adapter.getKnownZones();
 
   assert.strictEqual(zones.length, 6);
-  assert.deepStrictEqual(zones[0], { iana: 'America/New_York', name: 'Eastern Time' });
-  assert.deepStrictEqual(zones[1], { iana: 'America/Chicago', name: 'Central Time' });
-  assert.deepStrictEqual(zones[2], { iana: 'America/Denver', name: 'Mountain Time' });
-  assert.deepStrictEqual(zones[3], { iana: 'America/Los_Angeles', name: 'Pacific Time' });
-  assert.deepStrictEqual(zones[4], { iana: 'America/Anchorage', name: 'Alaska Time' });
-  assert.deepStrictEqual(zones[5], { iana: 'Pacific/Honolulu', name: 'Hawaii Time' });
+  assert.strictEqual(zones[0].iana, 'America/New_York');
+  assert.strictEqual(zones[0].name, 'Eastern Time');
+  assert.strictEqual(zones[1].iana, 'America/Chicago');
+  assert.strictEqual(zones[1].name, 'Central Time');
+  assert.strictEqual(zones[2].iana, 'America/Denver');
+  assert.strictEqual(zones[2].name, 'Mountain Time');
+  assert.strictEqual(zones[3].iana, 'America/Los_Angeles');
+  assert.strictEqual(zones[3].name, 'Pacific Time');
+  assert.strictEqual(zones[4].iana, 'America/Anchorage');
+  assert.strictEqual(zones[4].name, 'Alaska Time');
+  assert.strictEqual(zones[5].iana, 'Pacific/Honolulu');
+  assert.strictEqual(zones[5].name, 'Hawaii Time');
 });
 
 test('TimeZoneAdapter: unknown IANA zone falls back gracefully', () => {

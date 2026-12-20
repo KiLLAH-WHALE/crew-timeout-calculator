@@ -1,9 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const mod = require('../modules/alignment-policy.js');
-const createDayBoundaryPolicy = mod.createDayBoundaryPolicy;
-const createFixedThresholdPolicy = mod.createFixedThresholdPolicy;
-const createNoAlignmentPolicy = mod.createNoAlignmentPolicy;
+const { createTestSandbox } = require('./setup.js');
+
+// Load module via shared setup
+const sandbox = createTestSandbox();
+const createDayBoundaryPolicy = sandbox.createDayBoundaryPolicy;
+const createFixedThresholdPolicy = sandbox.createFixedThresholdPolicy;
+const createNoAlignmentPolicy = sandbox.createNoAlignmentPolicy;
 
 test('AlignmentPolicy: createDayBoundaryPolicy factory exists', () => {
   assert.strictEqual(typeof createDayBoundaryPolicy, 'function');
@@ -139,7 +142,16 @@ test('AlignmentPolicy: all policies are pure and deterministic', () => {
   const fixedPolicy = createFixedThresholdPolicy(180);
   const noPolicy = createNoAlignmentPolicy();
 
-  assert.strictEqual(dayPolicy.align(100, 420, 1306), dayPolicy.align(100, 420, 1306));
-  assert.strictEqual(fixedPolicy.align(100, 420, 1306), fixedPolicy.align(100, 420, 1306));
-  assert.strictEqual(noPolicy.align(100, 420, 1306), noPolicy.align(100, 420, 1306));
+  assert.strictEqual(
+    dayPolicy.align(100, 420, 1306),
+    dayPolicy.align(100, 420, 1306)
+  );
+  assert.strictEqual(
+    fixedPolicy.align(100, 420, 1306),
+    fixedPolicy.align(100, 420, 1306)
+  );
+  assert.strictEqual(
+    noPolicy.align(100, 420, 1306),
+    noPolicy.align(100, 420, 1306)
+  );
 });
