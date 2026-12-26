@@ -2,6 +2,8 @@
 
 **Live: [crewtimeout.com](https://crewtimeout.com)**
 
+![Crew Timeout Calculator on a mobile phone, showing a domestic single-day duty scenario in light mode](assets/screenshot.jpg)
+
 A mobile-first, 24-hour duty time calculator for flight crew. It finds the Option Off Point across US and international stations. The Option Off Point is the minute a duty period passes its contractual limit due to delays.
 
 > For educational purposes only.
