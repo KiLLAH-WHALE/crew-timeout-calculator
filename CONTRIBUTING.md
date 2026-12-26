@@ -31,8 +31,8 @@ Formatting is enforced by Prettier (a lint-staged pre-commit hook and CI both ch
 ## Testing
 
 ```bash
-npm test              # quiet wrapper: bash scripts/test.sh
-node --test test/     # raw runner, same tests
+npm test                    # quiet wrapper: bash scripts/test.sh
+node --test test/*.test.js  # raw runner, same tests
 bash scripts/test.sh test/ui.test.js   # a single file
 ```
 

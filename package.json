@@ -5,7 +5,7 @@
   "description": "24-hour duty clock / Option Off Point calculator for flight crew. Zero dependencies; ships as a static page.",
   "license": "MIT",
   "scripts": {
-    "test": "node --test test/",
+    "test": "bash scripts/test.sh",
     "lint": "eslint .",
     "format": "prettier --write .",
     "check": "npm run lint && npm run test",

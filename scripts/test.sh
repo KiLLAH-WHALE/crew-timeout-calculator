@@ -21,7 +21,7 @@ trap 'rm -f "$stderr_file"' EXIT
 if [ "$#" -gt 0 ]; then
   node --test "$@" 2>"$stderr_file"
 else
-  node --test test/ 2>"$stderr_file"
+  node --test test/*.test.js 2>"$stderr_file"
 fi
 status=$?
 
