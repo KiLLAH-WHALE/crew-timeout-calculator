@@ -1,6 +1,8 @@
 # Flight Crew Duty & Timeout Calculator
 
-A mobile-first, 24-hour duty time calculator for flight crew. It finds the Option Off Point across US time zones. The Option Off Point is the minute a duty period passes its contractual limit due to delays.
+**Live: [crewtimeout.com](https://crewtimeout.com)**
+
+A mobile-first, 24-hour duty time calculator for flight crew. It finds the Option Off Point across US and international stations. The Option Off Point is the minute a duty period passes its contractual limit due to delays.
 
 > For educational purposes only.
 > Verify all legality figures and calculations against your official company work rules and contract.
@@ -41,9 +43,9 @@ The `+ 0:01` is the one-minute-over convention. The displayed limit is `maxDutyM
 
 ## Architecture
 
-Zero build step and zero dependencies. The app is `index.html` plus four plain-JS modules loaded with `<script src>` tags. Tailwind and the fonts come from CDNs. The inline `<script>` is thin wiring around pure modules:
+Zero build step and zero dependencies. The app is `index.html` plus five plain-JS modules loaded with `<script src>` tags. Tailwind and the fonts come from CDNs. The inline `<script>` is thin wiring around pure modules:
 
-- **Data.** `AIRLINES` holds theme, `reportTerm`, `releaseTerm`, release options, and trip type limits. `US_TIMEZONES` holds `EST`, `CST`, `MST`, `PST`, `AKST`, and `HST`. `INTL_AIRPORTS` holds searchable non-US airport codes mapped to IANA zones.
+- **`modules/airlines.js` — data.** The single source of truth for airline configuration. `AIRLINES` holds theme, `reportTerm`, `releaseTerm`, release options, and trip type limits. `US_TIMEZONES` holds `EST`, `CST`, `MST`, `PST`, `AKST`, and `HST`. `INTL_AIRPORTS` holds searchable non-US airport codes mapped to IANA zones.
 - **`modules/trip-type.js`.** `createTripTypeAdapter(config)` turns trip-type config into a duty-formula adapter. It handles `calcMaxMins`, `SKD` capping, and validation.
 - **`modules/time-zone.js`.** `createTimeZoneAdapter(US_TIMEZONES)` looks up offsets and converts across daylight saving time using `Intl`, including half-hour and 45-minute offsets.
 - **`modules/alignment-policy.js`.** The midnight-alignment rule is an injected policy.
@@ -63,6 +65,7 @@ The pure modules carry the tests, and the DOM adapters get smoke tests only. Thi
 .
 ├── index.html                 # markup + wiring: data tables, appState, UI/Entry/Theme, DOM adapters
 ├── modules/
+│   ├── airlines.js            # AIRLINES, US_TIMEZONES, INTL_AIRPORTS (single source of truth)
 │   ├── engine.js              # computeDutyClock + formatters/parsers (pure)
 │   ├── trip-type.js           # createTripTypeAdapter: duty formulas per trip type
 │   ├── time-zone.js           # createTimeZoneAdapter: offsets and DST conversions
@@ -70,13 +73,14 @@ The pure modules carry the tests, and the DOM adapters get smoke tests only. Thi
 ├── test/
 │   ├── engine.test.js         # 15 tests: engine math, parsers/formatters, recalculate adapter
 │   ├── trip-type.test.js      # 16 tests: per-type formulas, SKD caps, validation
-│   ├── time-zone.test.js      # 10 tests: offsets, DST, conversions
+│   ├── time-zone.test.js      # 11 tests: offsets, DST, conversions, half-hour/45-min zones
 │   ├── alignment-policy.test.js # 12 tests: day-alignment rule boundaries
-│   ├── ui.test.js             # 19 tests: transitions, view models, renderers, adapter, DOM entry
+│   ├── ui.test.js             # 23 tests: transitions, view models, renderers, adapter, TZ search, DOM entry
 │   ├── entry.test.js          # 9 tests: live-entry reducer and blur normalizer
 │   └── theme.test.js          # 10 tests: one light/dark switch
 ├── scripts/test.sh            # quiet test-run wrapper (filters host toolchain noise)
 ├── .githooks/pre-commit       # runs the suite before every commit (opt in, see Testing)
+├── .github/workflows/ci.yml   # prettier check, lint, and tests on push and PR
 ├── THEMING.md                 # the four theme touchpoints and their guardrail test
 ├── GLOSSARY.md                # domain terminology
 └── README.md
@@ -93,12 +97,16 @@ The restructuring followed a strict order: airline UI view-models, then the rece
 Zero build step and zero runtime dependencies. Tailwind and Google Fonts load from CDNs.
 
 1. **Run locally.** Open `index.html` in any desktop or mobile web browser. Because modules load with `<script src>`, use a local server if your browser blocks `file://` subresources: `python3 -m http.server`.
-2. **Host on GitHub Pages.**
-   - Push your work to the `main` branch of this repository.
-   - Go to **Settings**, then **Pages**, select the `main` branch (`/root`), and click **Save**.
-   - GitHub Pages serves `index.html` from that branch. Later commits to `main` update the site.
+2. **Live site.** The app is hosted at [crewtimeout.com](https://crewtimeout.com) on Cloudflare Pages with Git integration. Every push to `main` redeploys automatically within about 30 seconds.
 
-Deployment uses the built-in GitHub Pages branch deploy. There is no build and no workflow. The test suite is guarded at commit time by an opt-in pre-commit hook. See Testing.
+The Pages project builds with:
+
+```text
+Build command:          mkdir -p dist && cp -r index.html modules dist/
+Build output directory: dist
+```
+
+The build copies only `index.html` and `modules/` into `dist/`, so the repository's tests, docs, and tooling are never served on the production domain. There is still no compile step and no runtime dependency; the "build" is a file copy. The test suite is guarded at commit time by an opt-in pre-commit hook and in CI by `.github/workflows/ci.yml` (prettier check, lint, and tests on every push and pull request). See Testing.
 
 ---
 
@@ -118,13 +126,13 @@ Turn on the pre-commit guard once per clone. It blocks commits while the suite i
 git config core.hooksPath .githooks
 ```
 
-91 tests, all passing, split by module:
+96 tests, all passing, split by module:
 
 - `test/engine.test.js` (15). Standard `EST`-to-`PST` conversion, midnight rollover, day offset, alignment, negative remaining time, the full `recalculate` adapter across green, yellow, red, and rollover, and the clock and duration parsers and formatters, including right-to-left durations and 24-hour clock parsing.
 - `test/trip-type.test.js` (16). The per-type duty formulas (`15:00 or SKD+2:00`, fixed `15:00`, `SKD+2:00`, `16:00 or SKD+3:00`, `SKD+3:00`), `SKD` caps, the one-minute-over convention, and input validation.
-- `test/time-zone.test.js` (10). Zone offsets, daylight-saving conversion, and round-trip shifts.
+- `test/time-zone.test.js` (11). Zone offsets, daylight-saving conversion, round-trip shifts, and half-hour/45-minute offset parsing.
 - `test/alignment-policy.test.js` (12). The `now < report - 180` day-alignment rule at its boundaries.
-- `test/ui.test.js` (19). Airline bar, airline palette and release-aware labels, trip-type placeholder and forced selection, release default, click, reset and airline reselection, time-zone selects, pure transitions and view models, receipt primary and audit lines, status tier boundaries (31, 30, 1, 0, -34) with exact class and style tokens, rollover and time-zone-shift badges, purity and determinism, the adapter's exact output, and DOM entry integration.
+- `test/ui.test.js` (23). Airline bar, airline palette and release-aware labels, trip-type placeholder and forced selection, release default, click, reset and airline reselection, time-zone selects, international airport search (code, city, and country matching; shared zones by city; auto-detected options outside the US zones), pure transitions and view models, receipt primary and audit lines, status tier boundaries (31, 30, 1, 0, -34) with exact class and style tokens, rollover and time-zone-shift badges, purity and determinism, the adapter's exact output, and DOM entry integration.
 - `test/entry.test.js` (9). Digit entry sequences and leading zeros, backspace caret mapping, selection and select-all backspace, blur normalization for clock and duration policies, adapter side effects, purity and determinism.
 - `test/theme.test.js` (10). `darkMode: 'class'`, `Theme.applyMode` setting `data-theme` and `.dark` together, the pre-paint head script, `prefers-color-scheme` used only for the initial default, and no `@media (prefers-color-scheme)` in our CSS. This is the guardrail described in [THEMING.md](THEMING.md).
 
@@ -134,12 +142,12 @@ The DOM tests load `index.html` in a `node:vm` sandbox with a small fake DOM (`F
 
 ## Contributing and adding new airlines
 
-You can add an airline configuration by editing `index.html`. The steps below add one airline.
+You can add an airline configuration by editing `modules/airlines.js`. The steps below add one airline.
 
 ### How to add an airline
 
-1. Fork the repository and open `index.html`.
-2. Locate the `AIRLINES` config object in the `<script>` section.
+1. Fork the repository and open `modules/airlines.js`.
+2. Locate the `AIRLINES` config object.
 3. Add a new airline entry following the existing schema:
    - `id`, `name`, and `colors` (`headerBg`, `primary`, `accent`, `pillActiveBg`, and so on).
    - `reportTerm`, such as `'Report Time'` or `'Check-In'`, and `releaseTerm`, such as `'Release'` or `'Debrief'`, plus `releaseOptions`.
