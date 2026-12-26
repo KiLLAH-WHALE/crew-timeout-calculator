@@ -9,7 +9,7 @@ A mobile-first, 24-hour duty time calculator for flight crew. It finds the Optio
 
 ## What it does
 
-Enter your report time, scheduled duty, last-leg block time, and release type. Pick the US time zone for your origin station and your current station. The calculator shows the Option Off Point in your current time zone. This is the exact minute your duty would exceed the contractual limit. A live status banner and an expandable audit trail of the arithmetic appear with it.
+Enter your report time, scheduled duty, last-leg block time, and release type. Pick the origin and current stations from the US time zones or searchable international airport codes. The current time zone is auto-detected from the device on first load. The calculator shows the Option Off Point in your current time zone. This is the exact minute your duty would exceed the contractual limit. A live status banner and an expandable audit trail of the arithmetic appear with it.
 
 ---
 
@@ -17,7 +17,7 @@ Enter your report time, scheduled duty, last-leg block time, and release type. P
 
 - **Strict 24-hour clock and live RTL entry.** All times use 24-hour `HH:MM` formatting. Digits enter right to left, so typing `5` yields `00:05`, then `00:51`, then `05:14`. This order suits one-handed mobile input. A pure reducer owns the display value and caret position.
 - **Trip type rules.** The app supports `DOM/INTL Single Day`, `Multi-Day`, `Exception Markets`, `Transoceanic`, and `Ultra Long Range`. Some trip types prompt for scheduled duty (`SKD`). Trip type has no default. The user must choose one, and the app shows `MISSING TRIP TYPE` until they do.
-- **Time zone conversion.** The calculator shifts the Option Off Point from the report station's time zone (`EST`, `CST`, `MST`, `PST`, `AKST`, `HST`) to the current station's time zone.
+- **Time zone conversion.** The calculator shifts the Option Off Point from the report station's time zone to the current station's time zone, supporting US zones and international airports across half-hour and 45-minute offsets.
 - **Three-tier status banner.**
   - Green, `TIME REMAINING`, means more than 30 minutes remain, shown as `T-H:MM`.
   - Yellow, `CAUTION // TIME REMAINING`, means 30 minutes or less remain, from `T-00:30` down to `T-00:01`.
@@ -43,13 +43,13 @@ The `+ 0:01` is the one-minute-over convention. The displayed limit is `maxDutyM
 
 Zero build step and zero dependencies. The app is `index.html` plus four plain-JS modules loaded with `<script src>` tags. Tailwind and the fonts come from CDNs. The inline `<script>` is thin wiring around pure modules:
 
-- **Data.** `AIRLINES` holds theme, `reportTerm`, `releaseTerm`, release options, and trip type limits. `US_TIMEZONES` holds `EST`, `CST`, `MST`, `PST`, `AKST`, and `HST`.
+- **Data.** `AIRLINES` holds theme, `reportTerm`, `releaseTerm`, release options, and trip type limits. `US_TIMEZONES` holds `EST`, `CST`, `MST`, `PST`, `AKST`, and `HST`. `INTL_AIRPORTS` holds searchable non-US airport codes mapped to IANA zones.
 - **`modules/trip-type.js`.** `createTripTypeAdapter(config)` turns trip-type config into a duty-formula adapter. It handles `calcMaxMins`, `SKD` capping, and validation.
-- **`modules/time-zone.js`.** `createTimeZoneAdapter(US_TIMEZONES)` looks up offsets and converts across daylight saving time using `Intl`.
+- **`modules/time-zone.js`.** `createTimeZoneAdapter(US_TIMEZONES)` looks up offsets and converts across daylight saving time using `Intl`, including half-hour and 45-minute offsets.
 - **`modules/alignment-policy.js`.** The midnight-alignment rule is an injected policy.
 - **`modules/engine.js`.** `computeDutyClock(input, adapters)` returns a `DutyClockResult`. It is pure. There is no DOM access and no side effects. It applies mod-1440 normalization and the alignment rule. It returns the max extension, total duty limit, origin and final Option Off Points, time-zone shift, reported time in the current zone, aligned now, and remaining minutes.
 - **`appState`.** A single `let` that holds the active airline, selected trip type, selected release, live-clock sync, and math-drawer state.
-- **`UI` namespace.** Airline UI, area C2. Pure transition functions: `selectAirlineTransition`, `tripTypeTransition`, `releaseTransition`, and `releaseResetTransition`. View models: `airlineBarView`, `airlineLabels`, `tripTypeOptions`, `tripTypeView`, `releaseOptionsView`, and `timeZoneOptions`. Write-only renderers: `renderAirlineBar`, `renderTripTypeSelect`, `renderReleaseOptions`, and `renderTimeZoneSelects`. The inline wiring reads `appState`, produces a new state, and calls the renderers. It owns no policy.
+- **`UI` namespace.** Airline UI, area C2. Pure transition functions: `selectAirlineTransition`, `tripTypeTransition`, `releaseTransition`, and `releaseResetTransition`. View models: `airlineBarView`, `airlineLabels`, `tripTypeOptions`, `tripTypeView`, `releaseOptionsView`, `timeZoneChoices`, `timeZoneOptions`, and `searchTimeZoneChoices`. Write-only renderers: `renderAirlineBar`, `renderTripTypeSelect`, `renderReleaseOptions`, and `renderTimeZoneSelects`. The inline wiring reads `appState`, produces a new state, and calls the renderers. It owns no policy.
 - **`UI.receiptView(result, context)`.** Receipt and status, area C3. It turns an engine result plus presentation context into `{ primary, dayRolloverBadge, tzShiftBadge, status, receipt }`, and `UI.renderReceipt(view)` writes it to the DOM. The three status tiers, the rollover badge, the time-zone-shift badge, and the exact class and style tokens live here.
 - **`Entry` namespace.** Live entry policy, area C1. `reduceEntry(state, action)` is a pure reducer over `{ value, selectionStart, selectionEnd }` with `digit`, `backspace`, and `normalize` actions. `normalizeBlurValue(value, policy)` is a pure blur normalizer parameterized by `{ kind: 'clock' | 'duration', defaultFormatted, allowEmpty }`.
 - **`Theme`.** `resolveMode()` picks a saved override, then the OS preference, then light. `paletteFor(airline, mode)` and `applyMode(mode, airline)` map and write the theme. `applyMode` is the only runtime writer of the theme. See [THEMING.md](THEMING.md).

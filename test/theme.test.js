@@ -235,6 +235,8 @@ test('Theme.applyMode: dark sets data-theme, .dark, and the inverted palette', (
   // Dark mode inverts blue and dark grey: cards/header go dark grey, page goes blue.
   assert.strictEqual(props['--brand-header-bg'], '#0B1220');
   assert.strictEqual(props['--brand-primary'], '#0B1220');
+  assert.strictEqual(props['--brand-accent'], '#D2353E');
+  assert.strictEqual(props['--brand-pill-active-bg'], '#D2353E');
   const bgPrimary =
     sandbox.document.documentElement.style.getPropertyValue('--bg-primary');
   assert.ok(
@@ -254,6 +256,8 @@ test('Theme.applyMode: light clears .dark and restores the airline palette', () 
   const colors = themeCall(sandbox, 'AIRLINES.dorito.colors');
   assert.strictEqual(props['--brand-header-bg'], colors.headerBg);
   assert.strictEqual(props['--brand-primary'], colors.primary);
+  assert.strictEqual(props['--brand-accent'], colors.accent);
+  assert.strictEqual(props['--brand-pill-active-bg'], colors.pillActiveBg);
   assert.strictEqual(
     store.themeMode,
     'dark',

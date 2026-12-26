@@ -35,9 +35,9 @@ If you touch any of the four touchpoints, run `npm test` (or `bash scripts/test.
 
 ## Colors at a glance
 
-| Token                                                   | Light        | Dark                                |
-| ------------------------------------------------------- | ------------ | ----------------------------------- |
-| `--bg-primary` (page / empty space)                     | white-ish    | airline blue (`#003366` for Dorito) |
-| `--brand-primary`, `--brand-header-bg` (header & cards) | airline blue | dark grey (`#0B1220`)               |
+| Token                                                   | Light                               | Dark                             |
+| ------------------------------------------------------- | ----------------------------------- | -------------------------------- |
+| `--bg-primary` (page / empty space)                     | white-ish                           | deep navy (`#00041D` for Dorito) |
+| `--brand-primary`, `--brand-header-bg` (header & cards) | airline blue (`#003366` for Dorito) | dark grey (`#0B1220`)            |
 
 Dark mode inverts the blue and the dark grey, so cards stay distinct from the page background.

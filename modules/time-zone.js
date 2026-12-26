@@ -32,8 +32,16 @@
         const parts = fmt.formatToParts(refDate);
         const offsetPart = parts.find((p) => p.type === 'timeZoneName');
         if (offsetPart) {
-          const match = offsetPart.value.match(/GMT([+-]\d+)/);
-          if (match) return parseInt(match[1], 10) * 60;
+          // Parse "GMT-5", "GMT+0", or "GMT+5:30" / "GMT+5:45"
+          const match = offsetPart.value.match(
+            /GMT([+-])(\d{1,2})(?::(\d{2}))?/
+          );
+          if (match) {
+            const sign = match[1] === '-' ? -1 : 1;
+            const hours = parseInt(match[2], 10);
+            const minutes = parseInt(match[3] || '0', 10);
+            return sign * (hours * 60 + minutes);
+          }
         }
         // Fallback: compute from UTC vs local
         const utc = new Date(

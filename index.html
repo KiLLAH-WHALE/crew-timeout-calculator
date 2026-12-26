@@ -119,7 +119,7 @@
 
       /* Dark mode overrides */
       [data-theme='dark'] {
-        --bg-primary: #003366;
+        --bg-primary: #00041d;
         --bg-secondary: #0b1220;
         --bg-tertiary: #1f2937;
         --text-primary: #f8fafc;
@@ -291,57 +291,66 @@
     >
       <!-- Airline Branded Top Header + Segmented Airline Selector -->
       <header
-        class="brand-header px-4 pt-4 pb-4 shadow-md transition-colors duration-300"
+        class="brand-header px-4 pt-3 pb-3 shadow-md transition-colors duration-300"
       >
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
           <h1 class="text-lg font-extrabold tracking-tight text-white">
             Crew Timeout Calculator
           </h1>
+
+          <!-- Compact Live / Manual 24H Reference Clock -->
+          <div
+            class="bg-black/25 border border-white/15 rounded-xl px-2 py-1.5 flex flex-col items-end gap-1 shrink-0"
+          >
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                id="nowTimeInput"
+                inputmode="numeric"
+                placeholder="HH:MM"
+                aria-label="Current 24-hour local time"
+                title="Current local time"
+                class="w-[3.75rem] bg-transparent text-right font-mono text-sm font-extrabold text-white outline-none tabular-nums focus:underline"
+              />
+              <button
+                type="button"
+                id="syncLiveBtn"
+                title="Live clock synced. Auto-updates every second. Click to resync."
+                class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 transition"
+              >
+                LIVE
+              </button>
+            </div>
+            <button
+              type="button"
+              id="manualTimeBtn"
+              title="Enter current time manually"
+              class="w-full text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-white/10 text-slate-300 hover:bg-white/20 transition"
+            >
+              MANUAL
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Segmented Airline Toggle Bar (Prototype 1 Pill Style, Extensible for Future Airlines) -->
+          <div class="flex-1 min-w-0">
+            <div
+              id="airlineSegmentedBar"
+              class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10"
+            >
+              <!-- Populated dynamically from AIRLINES config -->
+            </div>
+          </div>
           <button
             type="button"
             id="themeToggleBtn"
             title="Toggle dark mode"
-            class="text-sm font-mono font-bold uppercase px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0"
+            class="w-9 h-9 flex items-center justify-center text-sm font-mono font-bold uppercase rounded-xl bg-black/30 hover:bg-black/40 border border-white/10 text-white transition shrink-0"
             aria-label="Toggle dark/light mode"
           >
             <span id="themeToggleIcon">🌙</span>
           </button>
-        </div>
-
-        <!-- Live / Custom 24H Reference Clock -->
-        <div
-          class="bg-black/25 border border-white/15 rounded-2xl px-3 py-2 mb-3"
-        >
-          <div class="flex items-center justify-between gap-1.5">
-            <span
-              class="text-[9px] font-mono uppercase tracking-wider text-slate-300"
-              >Current Time</span
-            >
-            <button
-              type="button"
-              id="syncLiveBtn"
-              title="Live clock synced. Auto-updates every 15s. Click to manually resync."
-              class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition"
-            >
-              LIVE
-            </button>
-          </div>
-          <input
-            type="text"
-            id="nowTimeInput"
-            inputmode="numeric"
-            placeholder="HH:MM"
-            aria-label="Current 24-hour local time"
-            class="w-20 bg-transparent text-left font-mono text-sm font-extrabold text-white outline-none tabular-nums mt-0.5 focus:underline"
-          />
-        </div>
-
-        <!-- Segmented Airline Toggle Bar (Prototype 1 Pill Style, Extensible for Future Airlines) -->
-        <div
-          id="airlineSegmentedBar"
-          class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10"
-        >
-          <!-- Populated dynamically from AIRLINES config -->
         </div>
       </header>
 
@@ -463,7 +472,7 @@
               <label
                 for="checkinInput"
                 class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
-                >Report Time (24H)</label
+                >Report Time</label
               >
               <input
                 type="text"
@@ -477,14 +486,28 @@
 
             <div class="min-w-0">
               <label
-                for="originTzSelect"
+                for="originTzSearch"
                 class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
                 >ORIGIN TIME ZONE</label
               >
               <div class="relative">
+                <input
+                  type="text"
+                  id="originTzSearch"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-label="Origin time zone"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="originTzList"
+                  placeholder="Search airport or city"
+                  class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 h-10 font-mono text-sm font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-semibold outline-none focus:border-slate-900 focus:bg-white truncate"
+                />
                 <select
                   id="originTzSelect"
-                  class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-8 h-10 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white truncate"
+                  class="sr-only"
+                  tabindex="-1"
+                  aria-hidden="true"
                 >
                   <!-- Populated via JS -->
                 </select>
@@ -505,6 +528,11 @@
                     />
                   </svg>
                 </div>
+                <div
+                  id="originTzList"
+                  role="listbox"
+                  class="hidden absolute z-40 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg p-1 space-y-0.5"
+                ></div>
               </div>
             </div>
           </div>
@@ -587,7 +615,7 @@
                 >4</span
               >
               <label
-                for="currentTzSelect"
+                for="currentTzSearch"
                 class="text-sm font-bold text-slate-900"
                 >Current Time Zone</label
               >
@@ -605,10 +633,24 @@
           </p>
 
           <div class="relative">
+            <input
+              type="text"
+              id="currentTzSearch"
+              autocomplete="off"
+              role="combobox"
+              aria-label="Current time zone"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="currentTzList"
+              aria-describedby="currentTzHelper"
+              placeholder="Search airport or city"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-9 h-10 font-mono text-sm font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-semibold outline-none focus:border-slate-900 focus:bg-white truncate"
+            />
             <select
               id="currentTzSelect"
-              aria-describedby="currentTzHelper"
-              class="w-full appearance-none bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-9 h-10 font-mono text-sm font-bold text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+              class="sr-only"
+              tabindex="-1"
+              aria-hidden="true"
             >
               <!-- Populated via JS -->
             </select>
@@ -629,6 +671,11 @@
                 />
               </svg>
             </div>
+            <div
+              id="currentTzList"
+              role="listbox"
+              class="hidden absolute z-40 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg p-1 space-y-0.5"
+            ></div>
           </div>
         </section>
 
@@ -933,9 +980,16 @@
           const parts = fmt.formatToParts(date);
           const offsetPart = parts.find((p) => p.type === 'timeZoneName');
           if (offsetPart) {
-            // Parse "GMT-5" or "GMT+0" format
-            const match = offsetPart.value.match(/GMT([+-]\d+)/);
-            if (match) return parseInt(match[1], 10);
+            // Parse "GMT-5", "GMT+0", or "GMT+5:30" format
+            const match = offsetPart.value.match(
+              /GMT([+-])(\d{1,2})(?::(\d{2}))?/
+            );
+            if (match) {
+              const sign = match[1] === '-' ? -1 : 1;
+              const hours = parseInt(match[2], 10);
+              const minutes = parseInt(match[3] || '0', 10);
+              return sign * (hours + minutes / 60);
+            }
           }
           // Fallback: compute from UTC vs local
           const utc = new Date(
@@ -963,11 +1017,26 @@
        * Get time zone info (code, offset) for a given IANA zone at a reference date.
        * The reference date should be the duty date (check-in date) for accurate DST.
        */
+      function formatUtcOffset(offsetMinutes) {
+        const rounded = Math.round(offsetMinutes);
+        const sign = rounded >= 0 ? '+' : '-';
+        const abs = Math.abs(rounded);
+        const hours = Math.floor(abs / 60);
+        const minutes = abs % 60;
+        return `UTC${sign}${hours}${minutes ? ':' + String(minutes).padStart(2, '0') : ''}`;
+      }
+
       function getTzInfo(ianaZone, refDate = new Date()) {
         const offsetHours = getTzOffsetHours(ianaZone, refDate);
-        const tz = US_TIMEZONES.find((z) => z.iana === ianaZone);
+        const tz =
+          US_TIMEZONES.find((z) => z.iana === ianaZone) ||
+          INTL_AIRPORTS.find((a) => a.iana === ianaZone);
         const code = tz?.code ?? ianaZone.split('/').pop();
-        return { code, offsetMinutes: offsetHours * 60, iana: ianaZone };
+        return {
+          code,
+          offsetMinutes: Math.round(offsetHours * 60),
+          iana: ianaZone,
+        };
       }
 
       // =========================================================================
@@ -980,6 +1049,7 @@
         selectedReleaseShortName: 'Domestic',
         isLiveClockSynced: true,
         isMathOpen: false,
+        isTzAutoDetected: false,
       };
 
       // =========================================================================
@@ -1381,9 +1451,9 @@
                   ? 'py-1.5 px-3 rounded-lg font-mono text-xs font-extrabold tracking-wide shadow-sm transition'
                   : 'py-1.5 px-3 rounded-lg font-mono text-xs font-semibold hover:text-white transition',
                 backgroundColor: isActive
-                  ? airline.colors.pillActiveBg
+                  ? 'var(--brand-pill-active-bg)'
                   : 'transparent',
-                color: isActive ? airline.colors.pillActiveText : '#CBD5E1',
+                color: isActive ? 'var(--brand-pill-active-text)' : '#CBD5E1',
               };
             }),
             futureSlot:
@@ -1463,27 +1533,112 @@
           };
         }
 
-        function timeZoneOptions(timeZones) {
+        function timeZoneChoices(timeZones, airports = [], detectedIana = '') {
           // Use current date for DST-aware offset display
           const refDate = new Date();
+          const choices = [];
+
+          if (
+            detectedIana &&
+            !timeZones.some((tz) => tz.iana === detectedIana)
+          ) {
+            const info = getTzInfo(detectedIana, refDate);
+            const offset = formatUtcOffset(info.offsetMinutes);
+            const city = detectedIana.split('/').pop().replace(/_/g, ' ');
+            choices.push({
+              value: detectedIana,
+              kind: 'auto',
+              code: 'AUTO',
+              city,
+              country: 'Detected from your device',
+              offsetText: offset,
+              originText: `${city} — ${offset} (auto)`,
+              currentText: `${city} (auto-detected) — ${offset}`,
+              searchText: `${city} auto detected ${detectedIana}`
+                .toLowerCase()
+                .replace(/[/_]/g, ' '),
+            });
+          }
+
+          timeZones.forEach((tz) => {
+            const info = getTzInfo(tz.iana, refDate);
+            const offset = formatUtcOffset(info.offsetMinutes);
+            choices.push({
+              value: tz.iana, // Store IANA zone as value
+              kind: 'us',
+              code: tz.code,
+              city: tz.name,
+              country: 'United States',
+              offsetText: offset,
+              originText: `${tz.code} (${offset})`,
+              currentText: `${tz.name} — ${offset}`,
+              searchText:
+                `${tz.code} ${tz.name} ${tz.iana} united states usa us`
+                  .toLowerCase()
+                  .replace(/[/_]/g, ' '),
+            });
+          });
+
+          airports.forEach((airport) => {
+            const info = getTzInfo(airport.iana, refDate);
+            const offset = formatUtcOffset(info.offsetMinutes);
+            const text = `${airport.code} · ${airport.city} — ${offset}`;
+            choices.push({
+              value: airport.iana,
+              kind: 'airport',
+              code: airport.code,
+              city: airport.city,
+              country: airport.country,
+              airport: airport.airport || '',
+              offsetText: offset,
+              originText: text,
+              currentText: text,
+              searchText:
+                `${airport.code} ${airport.city} ${airport.airport || ''} ${airport.country} ${airport.iana} ${offset}`
+                  .toLowerCase()
+                  .replace(/[/_]/g, ' '),
+            });
+          });
+
+          return choices;
+        }
+
+        function timeZoneOptions(timeZones, airports = [], detectedIana = '') {
+          const choices = timeZoneChoices(timeZones, airports, detectedIana);
           return {
-            origin: timeZones.map((tz) => {
-              const info = getTzInfo(tz.iana, refDate);
-              const sign = info.offsetMinutes / 60 >= 0 ? '+' : '';
-              return {
-                value: tz.iana, // Store IANA zone as value
-                textContent: `${info.code} (UTC${sign}${info.offsetMinutes / 60})`,
-              };
-            }),
-            current: timeZones.map((tz) => {
-              const info = getTzInfo(tz.iana, refDate);
-              const sign = info.offsetMinutes / 60 >= 0 ? '+' : '';
-              return {
-                value: tz.iana,
-                textContent: `${tz.name} — UTC${sign}${info.offsetMinutes / 60}`,
-              };
-            }),
+            origin: choices.map((choice) => ({
+              value: choice.value,
+              textContent: choice.originText,
+            })),
+            current: choices.map((choice) => ({
+              value: choice.value,
+              textContent: choice.currentText,
+            })),
+            choices,
           };
+        }
+
+        function searchTimeZoneChoices(choices, query) {
+          const raw = String(query || '').trim();
+          if (!raw) return choices;
+          const q = raw.toLowerCase();
+          const tokens = q.split(/\s+/).filter(Boolean);
+          const scored = [];
+          choices.forEach((choice, index) => {
+            const code = String(choice.code || '').toLowerCase();
+            const city = String(choice.city || '').toLowerCase();
+            const haystack = choice.searchText || '';
+            let score = 0;
+            if (code === q) score = 100;
+            else if (city === q) score = 90;
+            else if (code.startsWith(q)) score = 80;
+            else if (city.startsWith(q)) score = 70;
+            else if (tokens.every((token) => haystack.includes(token)))
+              score = 50;
+            if (score > 0) scored.push({ choice, score, index });
+          });
+          scored.sort((a, b) => b.score - a.score || a.index - b.index);
+          return scored.map((entry) => entry.choice);
         }
 
         // --- Receipt / status view model -----------------------------------------
@@ -1683,6 +1838,8 @@
         }
 
         function renderTimeZoneSelects(originEl, currentEl, view) {
+          const previousOrigin = originEl.value;
+          const previousCurrent = currentEl.value;
           originEl.innerHTML = '';
           currentEl.innerHTML = '';
 
@@ -1693,7 +1850,7 @@
           originPlaceholder.disabled = true;
           originPlaceholder.hidden = true;
           originPlaceholder.selected = !view.origin.some(
-            (o) => o.value === originEl.value
+            (o) => o.value === previousOrigin
           );
           originEl.appendChild(originPlaceholder);
 
@@ -1701,7 +1858,7 @@
             const el = document.createElement('option');
             el.value = option.value;
             el.textContent = option.textContent;
-            if (option.value === originEl.value) el.selected = true;
+            if (option.value === previousOrigin) el.selected = true;
             originEl.appendChild(el);
           });
 
@@ -1712,7 +1869,7 @@
           currentPlaceholder.disabled = true;
           currentPlaceholder.hidden = true;
           currentPlaceholder.selected = !view.current.some(
-            (o) => o.value === currentEl.value
+            (o) => o.value === previousCurrent
           );
           currentEl.appendChild(currentPlaceholder);
 
@@ -1720,7 +1877,7 @@
             const el = document.createElement('option');
             el.value = option.value;
             el.textContent = option.textContent;
-            if (option.value === currentEl.value) el.selected = true;
+            if (option.value === previousCurrent) el.selected = true;
             currentEl.appendChild(el);
           });
         }
@@ -1799,7 +1956,9 @@
           tripTypeOptions,
           tripTypeView,
           releaseOptionsView,
+          timeZoneChoices,
           timeZoneOptions,
+          searchTimeZoneChoices,
           receiptView,
           renderAirlineBar,
           renderTripTypeSelect,
@@ -1873,13 +2032,16 @@
             releaseMins = airline.releaseOptions[0].mins;
           }
 
-          // Time zones - validate against known US_TIMEZONES (IANA only)
-          const knownTzValues = US_TIMEZONES.map((tz) => tz.iana);
+          // Time zones - validate against configured zones and airports (IANA only)
+          const knownTzValues = new Set([
+            ...US_TIMEZONES.map((tz) => tz.iana),
+            ...INTL_AIRPORTS.map((airport) => airport.iana),
+          ]);
           let origin = params.get('origin') || US_TIMEZONES[0].iana;
-          if (!knownTzValues.includes(origin)) origin = US_TIMEZONES[0].iana;
+          if (!knownTzValues.has(origin)) origin = US_TIMEZONES[0].iana;
 
           let current = params.get('current') || US_TIMEZONES[0].iana;
-          if (!knownTzValues.includes(current)) current = US_TIMEZONES[0].iana;
+          if (!knownTzValues.has(current)) current = US_TIMEZONES[0].iana;
 
           return {
             airlineId,
@@ -1932,19 +2094,21 @@
           const c = airline.colors;
           // Dark mode colors - inverted: header/boxes use dark grey, body uses blue
           const DARK_GREY = '#0B1220';
-          const DARK_BLUE = '#003366';
+          const DARK_BLUE = '#00041D';
+          const DARK_ACCENT = '#D2353E';
           // Dark mode overrides - explicit values per airline
           const darkOverrides = {
             // Base dark backgrounds
             '--brand-header-bg': mode === 'dark' ? DARK_GREY : c.headerBg,
             '--brand-header-text': mode === 'dark' ? '#F8FAFC' : c.headerText,
             '--brand-primary': mode === 'dark' ? DARK_GREY : c.primary,
-            '--brand-accent': c.accent, // Keep brand accent
+            '--brand-accent': mode === 'dark' ? DARK_ACCENT : c.accent,
             '--brand-accent-soft':
-              mode === 'dark' ? 'rgba(192, 25, 51, 0.15)' : c.accentSoft,
+              mode === 'dark' ? 'rgba(210, 53, 62, 0.15)' : c.accentSoft,
             '--brand-accent-border':
-              mode === 'dark' ? 'rgba(192, 25, 51, 0.4)' : c.accentBorder,
-            '--brand-pill-active-bg': c.pillActiveBg,
+              mode === 'dark' ? 'rgba(210, 53, 62, 0.4)' : c.accentBorder,
+            '--brand-pill-active-bg':
+              mode === 'dark' ? DARK_ACCENT : c.pillActiveBg,
             '--brand-pill-active-text': c.pillActiveText,
           };
 
@@ -2019,7 +2183,9 @@
         document.getElementById('releaseRequirementLabel').textContent =
           labels.releaseRequirementLabel;
         document.getElementById('currentTzHelper').textContent =
-          labels.currentTzHelper;
+          appState.isTzAutoDetected
+            ? 'Auto-detected from your device — change if needed'
+            : labels.currentTzHelper;
         // Update the Step 2 heading to use the configurable report term
         const step2Heading = document.querySelector(
           'section:nth-of-type(2) h2'
@@ -2099,12 +2265,263 @@
         );
       }
 
-      function populateTimeZoneSelects() {
+      let timeZoneChoiceList = [];
+      const TIMEZONE_FIELDS = {
+        origin: {
+          selectId: 'originTzSelect',
+          inputId: 'originTzSearch',
+          listId: 'originTzList',
+        },
+        current: {
+          selectId: 'currentTzSelect',
+          inputId: 'currentTzSearch',
+          listId: 'currentTzList',
+        },
+      };
+      const timeZoneComboboxState = {
+        origin: {
+          open: false,
+          activeIndex: -1,
+          query: '',
+          filtered: [],
+          selectedChoice: null,
+        },
+        current: {
+          open: false,
+          activeIndex: -1,
+          query: '',
+          filtered: [],
+          selectedChoice: null,
+        },
+      };
+
+      function detectDeviceTimeZone() {
+        try {
+          const iana = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          return typeof iana === 'string' ? iana : '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function choiceTextForField(field, choice) {
+        if (!choice) return '';
+        return field === 'origin' ? choice.originText : choice.currentText;
+      }
+
+      function selectedChoiceForField(field) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const selectEl = document.getElementById(cfg.selectId);
+        const targetValue = selectEl ? selectEl.value : '';
+        const state = timeZoneComboboxState[field];
+        if (
+          state.selectedChoice &&
+          state.selectedChoice.value === targetValue
+        ) {
+          return state.selectedChoice;
+        }
+        return (
+          timeZoneChoiceList.find((choice) => choice.value === targetValue) ||
+          null
+        );
+      }
+
+      function syncTimeZoneComboboxDisplay(field) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const input = document.getElementById(cfg.inputId);
+        const list = document.getElementById(cfg.listId);
+        const state = timeZoneComboboxState[field];
+        const choice = selectedChoiceForField(field);
+        if (input) {
+          input.value = choiceTextForField(field, choice);
+          input.setAttribute('aria-expanded', 'false');
+        }
+        if (list) list.classList.add('hidden');
+        state.open = false;
+        state.activeIndex = -1;
+        state.query = '';
+      }
+
+      function syncTimeZoneComboboxes() {
+        syncTimeZoneComboboxDisplay('origin');
+        syncTimeZoneComboboxDisplay('current');
+      }
+
+      function populateTimeZoneSelects(detectedIana = '') {
+        const view = UI.timeZoneOptions(
+          US_TIMEZONES,
+          INTL_AIRPORTS,
+          detectedIana
+        );
+        timeZoneChoiceList = view.choices;
+        timeZoneComboboxState.origin.selectedChoice = null;
+        timeZoneComboboxState.current.selectedChoice = null;
         UI.renderTimeZoneSelects(
           document.getElementById('originTzSelect'),
           document.getElementById('currentTzSelect'),
-          UI.timeZoneOptions(US_TIMEZONES)
+          view
         );
+        syncTimeZoneComboboxes();
+      }
+
+      function renderTimeZoneList(field) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const list = document.getElementById(cfg.listId);
+        if (!list) return;
+        const state = timeZoneComboboxState[field];
+        const filtered = UI.searchTimeZoneChoices(
+          timeZoneChoiceList,
+          state.query
+        );
+        state.filtered = filtered;
+        if (state.activeIndex >= filtered.length) {
+          state.activeIndex = filtered.length ? 0 : -1;
+        }
+        list.innerHTML = '';
+        if (!filtered.length) {
+          const empty = document.createElement('div');
+          empty.className = 'px-2.5 py-2 text-xs text-slate-500';
+          empty.textContent = 'No matching time zones';
+          list.appendChild(empty);
+          return;
+        }
+        filtered.forEach((choice, index) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('role', 'option');
+          btn.setAttribute(
+            'aria-selected',
+            String(index === state.activeIndex)
+          );
+          btn.className = `w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition ${
+            index === state.activeIndex ? 'bg-slate-100' : 'hover:bg-slate-100'
+          }`;
+          const subtitle = choice.airport
+            ? `${choice.airport} · ${choice.country}`
+            : choice.country;
+          btn.innerHTML = `
+            <span class="font-mono text-[11px] font-extrabold text-slate-900 w-10 shrink-0">${choice.code}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs font-bold text-slate-900 truncate">${choice.city}</span>
+              <span class="block text-[10px] text-slate-500 truncate">${subtitle}</span>
+            </span>
+            <span class="text-[10px] font-mono font-bold text-slate-500 shrink-0">${choice.offsetText}</span>
+          `;
+          btn.addEventListener('click', () => chooseTimeZone(field, choice));
+          list.appendChild(btn);
+        });
+      }
+
+      function openTimeZoneList(field, query) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const input = document.getElementById(cfg.inputId);
+        const list = document.getElementById(cfg.listId);
+        const state = timeZoneComboboxState[field];
+        state.open = true;
+        state.query = query;
+        state.activeIndex = 0;
+        if (list) list.classList.remove('hidden');
+        if (input) input.setAttribute('aria-expanded', 'true');
+        renderTimeZoneList(field);
+      }
+
+      function closeTimeZoneList(field) {
+        syncTimeZoneComboboxDisplay(field);
+      }
+
+      function notifySelectChange(selectEl) {
+        if (!selectEl) return;
+        if (
+          typeof selectEl.dispatchEvent === 'function' &&
+          typeof Event !== 'undefined'
+        ) {
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (typeof selectEl.dispatch === 'function') {
+          selectEl.dispatch('change');
+        }
+      }
+
+      function chooseTimeZone(field, choice) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const selectEl = document.getElementById(cfg.selectId);
+        const input = document.getElementById(cfg.inputId);
+        const state = timeZoneComboboxState[field];
+        if (!selectEl || !choice) return;
+        state.selectedChoice = choice;
+        selectEl.value = choice.value;
+        if (input) input.value = choiceTextForField(field, choice);
+        state.open = false;
+        state.activeIndex = -1;
+        state.query = '';
+        if (input) input.setAttribute('aria-expanded', 'false');
+        const list = document.getElementById(cfg.listId);
+        if (list) list.classList.add('hidden');
+        notifySelectChange(selectEl);
+      }
+
+      function setupTimeZoneCombobox(field) {
+        const cfg = TIMEZONE_FIELDS[field];
+        const input = document.getElementById(cfg.inputId);
+        const list = document.getElementById(cfg.listId);
+        if (!input || !list) return;
+        const state = timeZoneComboboxState[field];
+
+        // Keep focus on the input while clicking/ tapping an option.
+        list.addEventListener('pointerdown', (e) => e.preventDefault());
+        list.addEventListener('mousedown', (e) => e.preventDefault());
+
+        input.addEventListener('focus', () => {
+          openTimeZoneList(field, '');
+          if (typeof input.select === 'function') input.select();
+        });
+        input.addEventListener('click', () => {
+          if (!state.open) openTimeZoneList(field, '');
+        });
+        input.addEventListener('input', () => {
+          openTimeZoneList(field, input.value);
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeTimeZoneList(field);
+            return;
+          }
+          if (!state.open) openTimeZoneList(field, '');
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!state.filtered.length) return;
+            const direction = e.key === 'ArrowDown' ? 1 : -1;
+            state.activeIndex =
+              (state.activeIndex + direction + state.filtered.length) %
+              state.filtered.length;
+            renderTimeZoneList(field);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const choice = state.filtered[state.activeIndex];
+            if (choice) chooseTimeZone(field, choice);
+          }
+        });
+        input.addEventListener('blur', () => {
+          closeTimeZoneList(field);
+        });
+
+        if (typeof document.addEventListener === 'function') {
+          document.addEventListener('click', (e) => {
+            if (!state.open) return;
+            if (
+              e.target !== input &&
+              e.target !== list &&
+              !(list && list.contains && list.contains(e.target))
+            ) {
+              closeTimeZoneList(field);
+            }
+          });
+        }
+      }
+
+      function initializeTimeZoneComboboxes() {
+        setupTimeZoneCombobox('origin');
+        setupTimeZoneCombobox('current');
+        syncTimeZoneComboboxes();
       }
 
       function selectAirline(airlineId) {
@@ -2314,17 +2731,62 @@
       // =========================================================================
       // 6. UI HELPERS (LIVE CLOCK SYNC & MATH DRAWER TOGGLE)
       // =========================================================================
+      const LIVE_BUTTON_ACTIVE_CLASS =
+        'text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 transition';
+      const CLOCK_BUTTON_INACTIVE_CLASS =
+        'text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-white/10 text-slate-300 hover:bg-white/20 transition';
+      const MANUAL_BUTTON_ACTIVE_CLASS =
+        'w-full text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 transition';
+      const MANUAL_BUTTON_INACTIVE_CLASS =
+        'w-full text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-white/10 text-slate-300 hover:bg-white/20 transition';
+
+      function updateClockModeUI() {
+        const liveBtn = document.getElementById('syncLiveBtn');
+        const manualBtn = document.getElementById('manualTimeBtn');
+        const isLive = appState.isLiveClockSynced;
+        if (liveBtn) {
+          liveBtn.textContent = 'LIVE';
+          liveBtn.className = isLive
+            ? LIVE_BUTTON_ACTIVE_CLASS
+            : CLOCK_BUTTON_INACTIVE_CLASS;
+          liveBtn.title = isLive
+            ? 'Live clock synced. Auto-updates every second. Click to resync.'
+            : 'Click to resync with live time.';
+          liveBtn.setAttribute('aria-pressed', String(isLive));
+        }
+        if (manualBtn) {
+          manualBtn.className = isLive
+            ? MANUAL_BUTTON_INACTIVE_CLASS
+            : MANUAL_BUTTON_ACTIVE_CLASS;
+          manualBtn.title = isLive
+            ? 'Enter current time manually.'
+            : 'Manual time active. Edit the time above.';
+          manualBtn.setAttribute('aria-pressed', String(!isLive));
+        }
+      }
+
       function syncNowToLiveClock() {
         appState.isLiveClockSynced = true;
         const nowInput = document.getElementById('nowTimeInput');
         nowInput.value = getDevice24hTime();
-        const btn = document.getElementById('syncLiveBtn');
-        btn.textContent = 'LIVE';
-        btn.className =
-          'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 transition';
-        btn.title =
-          'Live clock synced. Auto-updates every 15s. Click to manually resync.';
+        if (
+          document.activeElement === nowInput &&
+          typeof nowInput.blur === 'function'
+        ) {
+          nowInput.blur();
+        }
+        updateClockModeUI();
         recalculate();
+      }
+
+      function activateManualTimeEntry() {
+        appState.isLiveClockSynced = false;
+        updateClockModeUI();
+        const nowInput = document.getElementById('nowTimeInput');
+        if (nowInput) {
+          if (typeof nowInput.focus === 'function') nowInput.focus();
+          if (typeof nowInput.select === 'function') nowInput.select();
+        }
       }
 
       function toggleMathDrawer() {
@@ -2415,7 +2877,20 @@
           }
         }
 
-        populateTimeZoneSelects();
+        const hasUrlState = Boolean(urlParams.toString());
+        const detectedIana = hasUrlState ? '' : detectDeviceTimeZone();
+        populateTimeZoneSelects(detectedIana);
+        initializeTimeZoneComboboxes();
+        if (!hasUrlState && detectedIana) {
+          const currentSelect = document.getElementById('currentTzSelect');
+          currentSelect.value = detectedIana;
+          appState.isTzAutoDetected = true;
+          timeZoneComboboxState.current.selectedChoice = null;
+          syncTimeZoneComboboxes();
+        } else {
+          appState.isTzAutoDetected = false;
+        }
+
         // Attach strict 24-hour clock formatting to Report Time (with HH:MM placeholder & HH:MM normalization)
         attach24hClockBehavior(document.getElementById('checkinInput'), {
           defaultFormatted: '00:00',
@@ -2435,11 +2910,7 @@
           defaultFormatted: getDevice24hTime(),
           onManualEdit: () => {
             appState.isLiveClockSynced = false;
-            const btn = document.getElementById('syncLiveBtn');
-            btn.textContent = 'MANUAL';
-            btn.className =
-              'text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 transition';
-            btn.title = 'Auto-sync disabled. Click to re-enable live clock.';
+            updateClockModeUI();
           },
         });
 
@@ -2459,6 +2930,9 @@
         document
           .getElementById('syncLiveBtn')
           .addEventListener('click', syncNowToLiveClock);
+        document
+          .getElementById('manualTimeBtn')
+          .addEventListener('click', activateManualTimeEntry);
         document
           .getElementById('toggleMathBtn')
           .addEventListener('click', toggleMathDrawer);
@@ -2499,6 +2973,9 @@
         document
           .getElementById('currentTzSelect')
           .addEventListener('change', () => {
+            appState.isTzAutoDetected = false;
+            const helper = document.getElementById('currentTzHelper');
+            if (helper) helper.textContent = 'current timezone';
             recalculate();
             updateShareUrl();
           });

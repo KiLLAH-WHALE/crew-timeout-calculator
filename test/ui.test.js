@@ -308,6 +308,7 @@ function loadApp() {
     state: () => vm.runInContext('appState', sandbox),
     airlines: () => vm.runInContext('AIRLINES', sandbox),
     timeZones: () => vm.runInContext('US_TIMEZONES', sandbox),
+    airports: () => vm.runInContext('INTL_AIRPORTS', sandbox),
   };
 }
 
@@ -321,7 +322,7 @@ const UNSELECTED_RELEASE_CLASS =
   'py-2.5 px-3 rounded-xl text-left border border-slate-200 bg-white hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700';
 
 test('airline bar: active pill and future slot for the single configured airline', () => {
-  const { sandbox, els, airlines } = loadApp();
+  const { sandbox, els } = loadApp();
   sandbox.selectAirline('dorito');
 
   const bar = els.airlineSegmentedBar;
@@ -334,11 +335,8 @@ test('airline bar: active pill and future slot for the single configured airline
   const pill = bar.children[0];
   assert.strictEqual(pill.tagName, 'BUTTON');
   assert.strictEqual(pill.textContent, 'Dorito');
-  assert.strictEqual(
-    pill.style.backgroundColor,
-    airlines().dorito.colors.pillActiveBg
-  );
-  assert.strictEqual(pill.style.color, airlines().dorito.colors.pillActiveText);
+  assert.strictEqual(pill.style.backgroundColor, 'var(--brand-pill-active-bg)');
+  assert.strictEqual(pill.style.color, 'var(--brand-pill-active-text)');
   assert.strictEqual(pill.className, ACTIVE_PILL_CLASS);
 
   const slot = bar.children[1];
@@ -498,15 +496,17 @@ test('release options: resets to the airline default when the stored release is 
   );
 });
 
-test('time zone selects: populate origin and current options from US_TIMEZONES', () => {
-  const { sandbox, els, timeZones } = loadApp();
+test('time zone selects: populate US zones plus international airports', () => {
+  const { sandbox, els, timeZones, airports } = loadApp();
   sandbox.populateTimeZoneSelects();
 
   const zones = timeZones();
-  // Now includes default "select" option at index 0
-  assert.strictEqual(els.originTzSelect.children.length, zones.length + 1);
-  assert.strictEqual(els.currentTzSelect.children.length, zones.length + 1);
-  // Values are now IANA identifiers (index 1 is first real zone)
+  const intlAirports = airports();
+  const expectedCount = 1 + zones.length + intlAirports.length;
+  // Includes default "select" option at index 0
+  assert.strictEqual(els.originTzSelect.children.length, expectedCount);
+  assert.strictEqual(els.currentTzSelect.children.length, expectedCount);
+  // Values are IANA identifiers (index 1 is first real US zone)
   assert.strictEqual(els.originTzSelect.children[0].value, '');
   assert.strictEqual(
     els.originTzSelect.children[0].textContent,
@@ -520,7 +520,6 @@ test('time zone selects: populate origin and current options from US_TIMEZONES',
     'select current time zone'
   );
   // Text content shows DST-aware codes (ET, CT, MT, PT, AKT, HT)
-  // In December (standard time), these match the old codes
   assert.match(
     els.originTzSelect.children[1].textContent,
     /ET \(UTC[+-]?\d+\)/
@@ -537,6 +536,95 @@ test('time zone selects: populate origin and current options from US_TIMEZONES',
     els.currentTzSelect.children[6].textContent,
     /Hawaii Time — UTC[+-]?\d+/
   );
+
+  // First international airport follows the US zones
+  const firstAirportOption = els.originTzSelect.children[zones.length + 1];
+  assert.strictEqual(firstAirportOption.value, intlAirports[0].iana);
+  assert.match(
+    firstAirportOption.textContent,
+    new RegExp(`${intlAirports[0].code} · ${intlAirports[0].city} — UTC`)
+  );
+});
+
+test('international airport time zones: exclude US airports and cover shared zones by city', () => {
+  const { sandbox, timeZones, airports } = loadApp();
+  const intlAirports = airports();
+  const codes = intlAirports.map((airport) => airport.code);
+
+  assert.ok(intlAirports.length > 100, 'expected a broad airport list');
+  assert.deepStrictEqual(Array.from(codes.slice(0, 8)), [
+    'LHR',
+    'AMS',
+    'CDG',
+    'FRA',
+    'HND',
+    'ICN',
+    'TPE',
+    'PVG',
+  ]);
+  for (const usCode of [
+    'ATL',
+    'JFK',
+    'LAX',
+    'ORD',
+    'DFW',
+    'DEN',
+    'SFO',
+    'SEA',
+  ]) {
+    assert.ok(!codes.includes(usCode), `${usCode} should not be in the list`);
+  }
+
+  const choices = sandbox.UI.timeZoneChoices(timeZones(), intlAirports);
+  // Cities that share a zone remain individually searchable by city/airport.
+  for (const [code, city, iana] of [
+    ['FRA', 'Frankfurt', 'Europe/Berlin'],
+    ['BRU', 'Brussels', 'Europe/Brussels'],
+    ['AMS', 'Amsterdam', 'Europe/Amsterdam'],
+    ['CDG', 'Paris', 'Europe/Paris'],
+  ]) {
+    const choice = choices.find((item) => item.code === code);
+    assert.ok(choice, `${code} should be present`);
+    assert.strictEqual(choice.city, city);
+    assert.strictEqual(choice.value, iana);
+  }
+  const usChoice = choices.find((item) => item.code === 'ET');
+  assert.strictEqual(usChoice.value, 'America/New_York');
+});
+
+test('time zone search: matches airport code, city, and country', () => {
+  const { sandbox, timeZones, airports } = loadApp();
+  const choices = sandbox.UI.timeZoneChoices(timeZones(), airports());
+  const { searchTimeZoneChoices } = sandbox.UI;
+
+  assert.strictEqual(searchTimeZoneChoices(choices, 'FRA')[0].code, 'FRA');
+  assert.ok(
+    searchTimeZoneChoices(choices, 'frankfurt').some((c) => c.code === 'FRA')
+  );
+  assert.strictEqual(searchTimeZoneChoices(choices, 'brussels')[0].code, 'BRU');
+  assert.ok(
+    searchTimeZoneChoices(choices, 'amsterdam').some((c) => c.code === 'AMS')
+  );
+  assert.ok(
+    searchTimeZoneChoices(choices, 'japan').some((c) => c.code === 'NRT')
+  );
+  assert.ok(
+    searchTimeZoneChoices(choices, 'germany').some((c) => c.code === 'FRA')
+  );
+  assert.strictEqual(searchTimeZoneChoices(choices, 'zzzzzz').length, 0);
+});
+
+test('time zone auto-detect: adds a detected option outside the US zones', () => {
+  const { sandbox, timeZones, airports } = loadApp();
+  const choices = sandbox.UI.timeZoneChoices(
+    timeZones(),
+    airports(),
+    'Europe/Berlin'
+  );
+
+  assert.strictEqual(choices[0].kind, 'auto');
+  assert.strictEqual(choices[0].value, 'Europe/Berlin');
+  assert.match(choices[0].currentText, /Berlin \(auto-detected\) — UTC[+-]\d/);
 });
 
 test('airline reselection resets trip type to placeholder and release to first option', () => {
@@ -599,8 +687,15 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
     els.releaseOptionsGrid.children[0].className,
     SELECTED_RELEASE_CLASS
   );
-  assert.strictEqual(els.originTzSelect.children.length, 7); // 6 time zones + 1 placeholder
-  assert.strictEqual(els.currentTzSelect.children.length, 7); // 6 time zones + 1 placeholder
+  const airportCount = vm.runInContext('INTL_AIRPORTS', sandbox).length;
+  assert.ok(
+    els.originTzSelect.children.length >=
+      1 + sandbox.US_TIMEZONES.length + airportCount
+  );
+  assert.ok(
+    els.currentTzSelect.children.length >=
+      1 + sandbox.US_TIMEZONES.length + airportCount
+  );
 
   // Set up valid time zones and check-in for recalculate
   els.originTzSelect.value = 'America/New_York';
@@ -632,6 +727,38 @@ test('DOMContentLoaded: initializes controls and wires change/click handlers', (
     els.mathReleaseLabel.textContent,
     '- Release (Passport Req):'
   );
+});
+
+test('clock mode: manual focuses the time input and live resyncs', () => {
+  const { els, fireDomReady, state } = loadApp();
+  fireDomReady();
+
+  const nowInput = els.nowTimeInput;
+  let focusCalls = 0;
+  let selectCalls = 0;
+  nowInput.focus = () => {
+    focusCalls += 1;
+  };
+  nowInput.select = () => {
+    selectCalls += 1;
+  };
+
+  assert.strictEqual(state().isLiveClockSynced, true);
+  assert.match(els.syncLiveBtn.className, /bg-emerald-500/);
+
+  els.manualTimeBtn.click();
+  assert.strictEqual(state().isLiveClockSynced, false);
+  assert.strictEqual(focusCalls, 1);
+  assert.strictEqual(selectCalls, 1);
+  assert.match(els.manualTimeBtn.className, /bg-amber-500/);
+  assert.match(els.syncLiveBtn.className, /bg-white\/10/);
+
+  nowInput.value = '12:34';
+  els.syncLiveBtn.click();
+  assert.strictEqual(state().isLiveClockSynced, true);
+  assert.match(nowInput.value, /^\d{2}:\d{2}$/);
+  assert.match(els.syncLiveBtn.className, /bg-emerald-500/);
+  assert.match(els.manualTimeBtn.className, /bg-white\/10/);
 });
 
 test('UI transitions: airline selection, trip type validation, and release selection/reset', () => {
@@ -696,8 +823,11 @@ test('UI view models: airline bar, trip type, release, and time zone projections
     'grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10'
   );
   assert.strictEqual(bar.buttons[0].isSelected, true);
-  assert.strictEqual(bar.buttons[0].backgroundColor, d.colors.pillActiveBg);
-  assert.strictEqual(bar.buttons[0].color, d.colors.pillActiveText);
+  assert.strictEqual(
+    bar.buttons[0].backgroundColor,
+    'var(--brand-pill-active-bg)'
+  );
+  assert.strictEqual(bar.buttons[0].color, 'var(--brand-pill-active-text)');
   assert.strictEqual(bar.buttons[0].className, ACTIVE_PILL_CLASS);
   assert.strictEqual(bar.futureSlot.textContent, '+ More Airlines Soon');
 

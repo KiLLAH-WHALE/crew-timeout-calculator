@@ -30,7 +30,8 @@ function loadModules(sandbox) {
     vm.runInContext(source, sandbox, { filename: name + '.js' });
     // Capture exports from sandbox global (vm context uses sandbox as global)
     for (const key of Object.keys(sandbox)) {
-      const isData = key === 'AIRLINES' || key === 'US_TIMEZONES';
+      const isData =
+        key === 'AIRLINES' || key === 'US_TIMEZONES' || key === 'INTL_AIRPORTS';
       if (
         !key.startsWith('_') &&
         (typeof sandbox[key] === 'function' || isData)

@@ -82,6 +82,18 @@ test('TimeZoneAdapter: getOffsetMinutes handles DST (summer)', () => {
   );
 });
 
+test('TimeZoneAdapter: getOffsetMinutes handles half-hour and 45-minute zones', () => {
+  const adapter = createTimeZoneAdapter(US_TIMEZONES);
+  const refDate = new Date('2026-01-15');
+
+  assert.strictEqual(adapter.getOffsetMinutes('Asia/Kolkata', refDate), 330);
+  assert.strictEqual(adapter.getOffsetMinutes('Asia/Kathmandu', refDate), 345);
+  assert.strictEqual(
+    adapter.getOffsetMinutes('Australia/Adelaide', refDate),
+    630
+  );
+});
+
 test('TimeZoneAdapter: getCode returns display code for IANA zone', () => {
   const adapter = createTimeZoneAdapter(US_TIMEZONES);
   const refDate = new Date('2026-01-15');
