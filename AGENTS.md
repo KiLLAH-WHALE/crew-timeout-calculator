@@ -43,6 +43,12 @@ If `npm` is not on PATH, the session's node/npm live in
 - `index.html` is a single-file app. It loads modules via `<script src="modules/...">`.
 - `recalculate()` is a thin DOM-to-Engine adapter, about 116 lines.
 
+## Test and hook topology
+
+- Tests: `npm test` runs the wrapper `scripts/test.sh`; raw form is `node --test test/*.test.js` (directory arguments are not portable across Node versions).
+- Hooks: husky owns `core.hooksPath`; `.husky/pre-commit` runs Prettier on staged files plus the full suite. `npm install` installs it.
+- CI: `.github/workflows/ci.yml` runs Prettier check, lint, and tests on Node 22, 24, and 26.
+
 ## Domain vocabulary
 
 See `GLOSSARY.md` for terms such as Option Off Point, Trip Type, SKD, and Release.

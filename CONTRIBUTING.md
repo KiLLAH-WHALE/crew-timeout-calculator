@@ -20,13 +20,9 @@ python3 -m http.server    # optional: serve the app at http://localhost:8000
 npm test                  # run the suite
 ```
 
-Optionally turn on the pre-commit guard once per clone. It blocks commits while the suite is red:
+Hooks install themselves: `npm install` runs husky, and its pre-commit hook runs Prettier on staged files plus the full test suite. Commits stop while the suite is red.
 
-```bash
-git config core.hooksPath .githooks
-```
-
-Formatting is enforced by Prettier (a lint-staged pre-commit hook and CI both check it). Run `npm run format` before committing if unsure.
+Formatting is enforced by Prettier (the pre-commit hook and CI both check it). Run `npm run format` before committing if unsure.
 
 ## Testing
 
@@ -36,15 +32,7 @@ node --test test/*.test.js  # raw runner, same tests
 bash scripts/test.sh test/ui.test.js   # a single file
 ```
 
-96 tests, all passing, split by module:
-
-- `test/engine.test.js` (15). Standard `EST`-to-`PST` conversion, midnight rollover, day offset, alignment, negative remaining time, the full `recalculate` adapter across green, yellow, red, and rollover, and the clock and duration parsers and formatters, including right-to-left durations and 24-hour clock parsing.
-- `test/trip-type.test.js` (16). The per-type duty formulas (`15:00 or SKD+2:00`, fixed `15:00`, `SKD+2:00`, `16:00 or SKD+3:00`, `SKD+3:00`), `SKD` caps, the one-minute-over convention, and input validation.
-- `test/time-zone.test.js` (11). Zone offsets, daylight-saving conversion, round-trip shifts, and half-hour/45-minute offset parsing.
-- `test/alignment-policy.test.js` (12). The `now < report - 180` day-alignment rule at its boundaries.
-- `test/ui.test.js` (23). Airline bar, airline palette and release-aware labels, trip-type placeholder and forced selection, release default, click, reset and airline reselection, time-zone selects, international airport search (code, city, and country matching; shared zones by city; auto-detected options outside the US zones), pure transitions and view models, receipt primary and audit lines, status tier boundaries (31, 30, 1, 0, -34) with exact class and style tokens, rollover and time-zone-shift badges, purity and determinism, the adapter's exact output, and DOM entry integration.
-- `test/entry.test.js` (9). Digit entry sequences and leading zeros, backspace caret mapping, selection and select-all backspace, blur normalization for clock and duration policies, adapter side effects, purity and determinism.
-- `test/theme.test.js` (10). `darkMode: 'class'`, `Theme.applyMode` setting `data-theme` and `.dark` together, the pre-paint head script, `prefers-color-scheme` used only for the initial default, and no `@media (prefers-color-scheme)` in our CSS. This is the guardrail described in [THEMING.md](THEMING.md).
+What each test file covers is in the repository layout in [ARCHITECTURE.md](ARCHITECTURE.md#repository-layout).
 
 The DOM tests load `index.html` in a `node:vm` sandbox with a small fake DOM (`FakeElement` and `FakeClassList`) and call the app's namespaces and `recalculate(state)` directly. The module tests load `modules/*.js` directly. `appState` is not exported; tests pass a state object to `recalculate`.
 

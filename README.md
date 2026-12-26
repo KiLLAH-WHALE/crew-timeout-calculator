@@ -2,6 +2,8 @@
 
 **Live: [crewtimeout.com](https://crewtimeout.com)**
 
+[![CI](https://github.com/KiLLAH-WHALE/crew-timeout-calculator/actions/workflows/ci.yml/badge.svg)](https://github.com/KiLLAH-WHALE/crew-timeout-calculator/actions/workflows/ci.yml)
+
 ![Crew Timeout Calculator on a mobile phone, showing a domestic single-day duty scenario in light mode](assets/screenshot.jpg)
 
 A mobile-first, 24-hour duty time calculator for flight crew. It finds the Option Off Point across US and international stations. The Option Off Point is the minute a duty period passes its contractual limit due to delays.
@@ -35,7 +37,7 @@ The `+ 0:01` is the one-minute-over convention. The displayed limit is `maxDutyM
 
 ## Architecture
 
-`index.html` plus five plain-JS modules. Pure modules own all policy and carry the test suite; the inline script is thin DOM wiring around them. Full module map, repository layout, and hosting details: [ARCHITECTURE.md](ARCHITECTURE.md).
+`index.html` plus plain-JS modules. Pure modules own all policy and carry the test suite; the inline script is thin DOM wiring around them. Full module map, repository layout, and hosting details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start
 
@@ -50,7 +52,7 @@ Opening `index.html` directly also works if your browser allows `file://` subres
 ## Testing
 
 ```bash
-npm test    # 96 tests via Node's built-in runner
+npm test    # full suite, Node's built-in runner
 ```
 
 What each file covers and how to add tests: [CONTRIBUTING.md](CONTRIBUTING.md#testing).

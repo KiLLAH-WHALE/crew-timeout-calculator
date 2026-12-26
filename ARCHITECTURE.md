@@ -1,6 +1,6 @@
 # Architecture
 
-Zero build step and zero dependencies. The app is `index.html` plus five plain-JS modules loaded with `<script src>` tags. Tailwind and the fonts come from CDNs. The inline `<script>` is thin wiring around pure modules:
+Zero build step and zero dependencies. The app is `index.html` plus plain-JS modules loaded with `<script src>` tags. Tailwind and the fonts come from CDNs. The inline `<script>` is thin wiring around pure modules:
 
 - **`modules/airlines.js` — data.** The single source of truth for airline configuration. `AIRLINES` holds theme, `reportTerm`, `releaseTerm`, release options, and trip type limits. `US_TIMEZONES` holds `EST`, `CST`, `MST`, `PST`, `AKST`, and `HST`. `INTL_AIRPORTS` holds searchable non-US airport codes mapped to IANA zones.
 - **`modules/trip-type.js`.** `createTripTypeAdapter(config)` turns trip-type config into a duty-formula adapter. It handles `calcMaxMins`, `SKD` capping, and validation.
@@ -28,16 +28,15 @@ The pure modules carry the tests, and the DOM adapters get smoke tests only. Thi
 │   ├── time-zone.js           # createTimeZoneAdapter: offsets and DST conversions
 │   └── alignment-policy.js    # midnight-alignment rule
 ├── test/
-│   ├── engine.test.js         # 15 tests: engine math, parsers/formatters, recalculate adapter
-│   ├── trip-type.test.js      # 16 tests: per-type formulas, SKD caps, validation
-│   ├── time-zone.test.js      # 11 tests: offsets, DST, conversions, half-hour/45-min zones
-│   ├── alignment-policy.test.js # 12 tests: day-alignment rule boundaries
-│   ├── ui.test.js             # 23 tests: transitions, view models, renderers, adapter, TZ search, DOM entry
-│   ├── entry.test.js          # 9 tests: live-entry reducer and blur normalizer
-│   └── theme.test.js          # 10 tests: one light/dark switch
+│   ├── engine.test.js         # engine math, parsers/formatters, recalculate adapter
+│   ├── trip-type.test.js      # per-type formulas, SKD caps, validation
+│   ├── time-zone.test.js      # offsets, DST, conversions, half-hour/45-min zones
+│   ├── alignment-policy.test.js # day-alignment rule boundaries
+│   ├── ui.test.js             # transitions, view models, renderers, adapter, TZ search, DOM entry
+│   ├── entry.test.js          # live-entry reducer and blur normalizer
+│   └── theme.test.js          # one light/dark switch
 ├── scripts/test.sh            # quiet test-run wrapper (filters host toolchain noise)
-├── .githooks/pre-commit       # runs the suite before every commit (opt in, see Contributing)
-├── .github/workflows/ci.yml   # prettier check, lint, and tests on push and PR
+├── .github/workflows/ci.yml   # prettier check, lint, and tests on Node 22/24/26, push and PR
 ├── .github/ISSUE_TEMPLATE/    # bug report and feature request templates
 ├── THEMING.md                 # the four theme touchpoints and their guardrail test
 ├── GLOSSARY.md                # domain terminology
@@ -65,4 +64,4 @@ Build output directory: dist
 
 The build copies only `index.html` and `modules/` into `dist/`, so the repository's tests, docs, and tooling are never served on the production domain. There is no compile step and no runtime dependency; the "build" is a file copy.
 
-Continuous integration (`.github/workflows/ci.yml`) runs a prettier check, ESLint, and the test suite on every push to `main` and every pull request. The suite is additionally guarded at commit time by an opt-in pre-commit hook. See [CONTRIBUTING.md](CONTRIBUTING.md#testing).
+Continuous integration (`.github/workflows/ci.yml`) runs a prettier check, ESLint, and the test suite on Node 22, 24, and 26 on every push to `main` and every pull request. At commit time a husky pre-commit hook (Prettier on staged files plus the full suite) guards the suite. See [CONTRIBUTING.md](CONTRIBUTING.md#testing).
